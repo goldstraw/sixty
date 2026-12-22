@@ -47,7 +47,9 @@ with sync_playwright() as pw:
             p.mouse.up()
         elif q['kind'] == 'patches':
             for j, (y, x, h, w) in enumerate(q['rects']):
-                p.mouse.move(*pt(y * n + x)); p.mouse.down(); p.mouse.move(*pt((y + h - 1) * n + x + w - 1), steps=2)
+                # Odd ones are dragged from the far corner right to the top left of the board, which should stop at the patches in the way
+                ends = [(y + h - 1) * n + x + w - 1, 0] if j % 2 else [y * n + x, (y + h - 1) * n + x + w - 1]
+                p.mouse.move(*pt(ends[0])); p.mouse.down(); p.mouse.move(*pt(ends[1]), steps=2)
                 if j == len(q['rects']) // 2: p.wait_for_timeout(120); shot('mid')
                 p.mouse.up()
         else:

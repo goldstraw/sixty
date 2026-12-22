@@ -1,6 +1,6 @@
 // Puzzle race: the same puzzles on every phone, first to finish wins. This file is the
 // playing surface. main.js decides when a race starts and tells the other players how it goes.
-import {KINDS, ZipLine, fits, overlap, shapeOf, inside} from './puzzles.js'
+import {KINDS, ZipLine, fits, overlap, reach, shapeOf, inside} from './puzzles.js'
 import {ICONS} from './icons.js'
 import {sfx} from './sound.js'
 
@@ -120,9 +120,9 @@ function patchesView(p, stage, done) {
     if (area === n * n) { won = true; done() }
   }
   const update = pt => {
-    const [r, c] = cellAt(pt), next = [Math.min(r, from[0]), Math.min(c, from[1]), Math.abs(r - from[0]) + 1, Math.abs(c - from[1]) + 1]
+    const to = cellAt(pt), next = reach(from, to, p, new Map([...placed].map(([i, v]) => [i, v.patch])))
+    if (String(to) !== String(from)) moved = true // even if blocked straight away, it isn't a tap
     if (now && String(next) === String(now)) return
-    if (now) moved = true
     now = next
     ghost.hidden = false
     fit(ghost, now)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, makeRace, validPuzzle, SIZES} from '../js/puzzles.js'
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES} from '../js/puzzles.js'
 const nine = readFileSync(new URL('../data/nine.txt', import.meta.url), 'utf8').split('\n')
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
@@ -33,6 +33,26 @@ for (const size of Object.keys(SIZES)) {
     assert.ok(one >= 57)
   })
 }
+test('patches: dragging too far stops at whatever is in the way', () => {
+  for (const size of Object.keys(SIZES)) for (let k = 0; k < 20; k++) {
+    const p = makePatches(size)
+    p.answer.forEach((a, j) => {
+      const placed = new Map(p.answer.filter((_, i) => i !== j).map(b => [fits(b, p), b])), [r, c, h, w] = a
+      for (let y = r + h - 1; y < p.n; y++) for (let x = c + w - 1; x < p.n; x++) assert.deepEqual(reach([r, c], [y, x], p, placed), a)
+      for (let y = 0; y <= r; y++) for (let x = 0; x <= c; x++) assert.deepEqual(reach([r + h - 1, c + w - 1], [y, x], p, placed), a)
+    })
+  }
+  const p = {n: 5, clues: [{c: 0, a: 3, s: 'wide'}, {c: 3, a: 0, s: 'tall'}, {c: 20, a: 0, s: 'wide'}]}
+  assert.deepEqual(reach([0, 0], [0, 4], p), [0, 0, 1, 3])                               // another clue
+  assert.deepEqual(reach([0, 0], [1, 2], p), [0, 0, 2, 3])                               // nothing in the way, so left alone
+  const over = new Map([[1, [0, 2, 2, 2]]])
+  assert.deepEqual(reach([0, 0], [0, 2], p, over), [0, 0, 1, 3])                         // only fits by replacing a patch
+  assert.deepEqual(reach([4, 0], [4, 4], p, new Map([[1, [0, 3, 5, 1]]])), [4, 0, 1, 3]) // a placed patch
+  // Two columns, top row taken: bottom left to top right gives the 3x2 block underneath
+  const q = {n: 4, clues: [{c: 0, a: 2, s: 'wide'}, {c: 8, a: 6, s: 'tall'}]}
+  assert.deepEqual(reach([3, 0], [0, 1], q, new Map([[0, [0, 0, 1, 2]]])), [1, 0, 3, 2])
+  assert.deepEqual(reach([0, 3], [3, 3], p, over), [0, 3, 4, 1])                         // redrawing a patch
+})
 test('zip line: order, walls, retracing, straight runs and corners', () => {
   const p = {n: 5, nums: [0, 4, 24], walls: ['10-15'], answer: []}, z = new ZipLine(p)
   assert.ok(z.go(3)); assert.deepEqual(z.path, [0, 1, 2, 3])     // a fast swipe fills the gap
