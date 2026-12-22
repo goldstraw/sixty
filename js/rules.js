@@ -22,13 +22,14 @@ export const POWERS = {
 }
 // Handicaps. Players choose their own; everyone can see them.
 //   times: score multiplier      min: shortest word that counts     nudge: ms before a hint
+//   hint: what a hint adds to your time in a puzzle race, or null for no hints
 //   need: glowing tiles needed   harm: how long ink and flip last   ice: [letters, ms to melt]
 export const LEVELS = [
-  {name: 'Rookie', times: 6, min: 3, nudge: 5000, need: 2, harm: 0.6, ice: [4, 7000], about: '×6 points. Three-letter words count. Fast hints, easy power-ups.'},
-  {name: 'Casual', times: 3, min: 3, nudge: 8000, need: 3, harm: 0.8, ice: [4, 9000], about: '×3 points. Three-letter words count. Hints when you’re stuck.'},
-  {name: 'Regular', times: 1, min: 4, nudge: 14000, need: 3, harm: 1, ice: [5, 11000], about: 'Four letters or more. A hint if you’re really stuck.'},
-  {name: 'Sharp', times: 0.5, min: 4, nudge: Infinity, need: 3, harm: 1.2, ice: [6, 13000], about: '×½ points. No hints. Harder freezes.'},
-  {name: 'Genius', times: 0.25, min: 5, nudge: Infinity, need: 3, harm: 1.4, ice: [7, 15000], about: '×¼ points. Five letters or more. No hints. Brutal freezes.'}
+  {name: 'Rookie', hint: 0, times: 6, min: 3, nudge: 5000, need: 2, harm: 0.6, ice: [4, 7000], about: '×6 points. Three-letter words count. Fast hints, easy power-ups.'},
+  {name: 'Casual', hint: 5000, times: 3, min: 3, nudge: 8000, need: 3, harm: 0.8, ice: [4, 9000], about: '×3 points. Three-letter words count. Hints when you’re stuck.'},
+  {name: 'Regular', hint: 15000, times: 1, min: 4, nudge: 14000, need: 3, harm: 1, ice: [5, 11000], about: 'Four letters or more. A hint if you’re really stuck.'},
+  {name: 'Sharp', hint: 30000, times: 0.5, min: 4, nudge: Infinity, need: 3, harm: 1.2, ice: [6, 13000], about: '×½ points. No hints. Harder freezes.'},
+  {name: 'Genius', hint: null, times: 0.25, min: 5, nudge: Infinity, need: 3, harm: 1.4, ice: [7, 15000], about: '×¼ points. Five letters or more. No hints. Brutal freezes.'}
 ]
 export const REGULAR = 2
 /** Which level would have made that round closer: -1 easier, 1 harder, 0 leave it. */

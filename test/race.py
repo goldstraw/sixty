@@ -1,0 +1,79 @@
+"""Two phones race through real puzzles, read off the screen and drawn by touch.
+python test/race.py URL SHOT_DIR [small|medium|large] [blocked] [solo]"""
+import sys, time
+from playwright.sync_api import sync_playwright
+url, out = sys.argv[1:3]; size = next((s for s in ('small', 'medium', 'large') if s in sys.argv), 'medium'); solo = 'solo' in sys.argv
+BLOCK = """const P=RTCPeerConnection.prototype,s=P.setRemoteDescription;
+ P.setRemoteDescription=function(d){return s.call(this,{type:d.type,sdp:d.sdp.replace(/^a=candidate.*\\r\\n/gm,'')})};P.addIceCandidate=async()=>{}"""
+READ = """async()=>{const z=await import(new URL('js/puzzles.js',location.href));const s=document.querySelector('.stage:not([hidden])');const kind=s.classList[1];
+ if(kind==='zip'){const n=+s.querySelector('svg').getAttribute('viewBox').split(' ')[2]/100;
+  const nums=[...s.querySelectorAll('.z-dot')].map(g=>{const [x,y]=g.getAttribute('transform').match(/[\\d.]+/g).map(Number);return (y-50)/100*n+(x-50)/100});
+  const walls=[...s.querySelectorAll('.z-wall')].map(l=>{const v=k=>+l.getAttribute(k);const c=Math.floor(v('x1')/100),r=Math.floor(v('y1')/100);return v('x1')===v('x2')?`${r*n+c-1}-${r*n+c}`:`${(r-1)*n+c}-${r*n+c}`});
+  return {kind,n,id:nums.join(),path:z.solveZip({n,nums,walls},1,3e6)[0]}}
+ if(kind==='patches'){const n=Math.sqrt(s.querySelectorAll('.q-grid i').length);
+  const clues=[...s.querySelectorAll('.q-clue')].map(q=>({c:Math.round(parseFloat(q.style.top)/100*n)*n+Math.round(parseFloat(q.style.left)/100*n),a:+q.textContent||0,s:q.firstChild.className.slice(2)}));
+  return {kind,n,id:clues.map(q=>q.c).join(),rects:z.solvePatches({n,clues},1)[0]}}
+ const l=[...s.querySelectorAll('.a-tile')].map(t=>t.textContent),k=[...l].sort().join('');
+ const w=(await(await fetch('data/nine.txt')).text()).split('\\n').find(w=>[...w].sort().join('')===k);const o=[];for(const c of w)o.push(l.findIndex((x,i)=>x===c&&!o.includes(i)));return {kind,id:l.join(''),order:o}}"""
+with sync_playwright() as pw:
+    b = pw.chromium.launch(); errs = []; ps = []; t0 = time.time()
+    for i, (w, h) in enumerate([(390, 664), (360, 600)][:1 if solo else 2]):
+        c = b.new_context(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=True, device_scale_factor=2)
+        if 'blocked' in sys.argv: c.add_init_script(BLOCK)
+        p = c.new_page(); p.on('pageerror', lambda e, i=i: errs.append(f'{i}: {e}')); ps.append(p)
+    a = ps[0]; a.goto(url); a.fill('#name', 'Ada')
+    if solo: a.click('#solo')
+    else:
+        a.click('#create'); code = a.inner_text('#room-code'); ps[1].goto(f'{url}#{code}'); ps[1].fill('#name', 'Bo'); ps[1].click('#join button')
+        for p in ps: p.wait_for_function("document.querySelectorAll('.chip').length==2", timeout=30000)
+    a.click('#games button:text-is("Puzzle race")'); ps[-1].wait_for_selector('.stepper')
+    ps[-1].click('[aria-label="More Zip"]'); a.wait_for_function("document.querySelector('.stepper b').textContent=='2'", timeout=8000)
+    a.click(f'#race-setup .segment button:text-is("{size.title()}")'); a.wait_for_timeout(900)
+    assert ps[-1].locator(f'#race-setup [aria-checked=true]:text-is("{size.title()}")').count() == 1
+    a.screenshot(path=f'{out}/race-lobby.png'); a.click('#start')
+    for p in ps: p.wait_for_selector('#ready:visible', timeout=9000)
+    a.wait_for_timeout(1200); a.screenshot(path=f'{out}/race-ready.png')
+    for p in ps: p.wait_for_selector('#ready', state='hidden', timeout=9000)
+    ids = [[], []]; frames = []
+    def solve(i, p, k):
+        q = p.evaluate(READ); ids[i].append(q['id']); r = p.locator('#stages').bounding_box(); n = q.get('n', 3)
+        pt = lambda c: (r['x'] + (c % n + .5) * r['width'] / n, r['y'] + (c // n + .5) * r['height'] / n)
+        shot = lambda tag: i == 0 and p.screenshot(path=f"{out}/race-{q['kind']}-{tag}.png")
+        if q['kind'] == 'zip':
+            p.mouse.move(*pt(q['path'][0])); p.mouse.down()
+            for j, c in enumerate(q['path'][1:]):
+                p.mouse.move(*pt(c))
+                if j == n * n // 2: x, y = pt(c); d = q['path'][j + 2]; X, Y = pt(d); p.mouse.move(x + (X - x) * .4, y + (Y - y) * .4); shot('mid')
+            p.mouse.up()
+        elif q['kind'] == 'patches':
+            for j, (y, x, h, w) in enumerate(q['rects']):
+                p.mouse.move(*pt(y * n + x)); p.mouse.down(); p.mouse.move(*pt((y + h - 1) * n + x + w - 1), steps=2)
+                if j == len(q['rects']) // 2: p.wait_for_timeout(120); shot('mid')
+                p.mouse.up()
+        else:
+            for j, t in enumerate(q['order']):
+                p.evaluate("t=>document.querySelector('.stage:not([hidden])').querySelectorAll('.a-tile')[t].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))", t)
+                if j == 4: p.wait_for_timeout(350); shot('mid')
+        p.wait_for_selector('.stage.won:visible', timeout=3000); p.wait_for_timeout(250); shot('won')
+    if not solo:  # Bo asks for a hint, so should pay for it
+        ps[1].click('#hint'); ps[1].wait_for_timeout(100)
+    for k in range(4):
+        for i, p in enumerate(ps): solve(i, p, k)
+        if k == 1: a.screenshot(path=f'{out}/race-progress.png')
+        for p in ps: p.wait_for_timeout(500)
+    assert ids[0] == ids[-1] or solo, ids
+    for p in ps: p.wait_for_selector('#podium:visible', timeout=5000)
+    a.wait_for_function("!document.querySelector('#rerace').disabled", timeout=8000); a.wait_for_timeout(700)
+    print([p.inner_text('#race-verdict') for p in ps], a.inner_text('#race-sub'), a.locator('#ranks .score').all_inner_texts())
+    if not solo: assert a.inner_text('#race-verdict') == 'You win the race!' and ps[1].inner_text('#race-verdict') == 'Ada wins the race'
+    a.screenshot(path=f'{out}/race-podium.png')
+    for p in ps: assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    ps[-1].click('#rerace')
+    for p in ps: p.wait_for_selector('#race:visible', timeout=9000)
+    a.wait_for_selector('#ready', state='hidden', timeout=9000); a.click('#give-up'); a.wait_for_selector('#podium:visible')
+    if not solo:
+        ps[1].wait_for_function("[...document.querySelectorAll('#racers .n')].some(n=>n.textContent.includes('gave up'))", timeout=8000)
+        ps[1].click('#give-up'); a.wait_for_function("document.querySelector('#race-verdict').textContent=='Nobody finished'", timeout=8000)
+    a.click('#podium .change'); a.wait_for_selector('#games:visible'); a.click('#games button:text-is("Word rounds")'); a.click('#start')
+    for p in ps: p.wait_for_selector('#play:visible', timeout=9000)
+    assert not errs, errs; print(f'{size} PASS {time.time()-t0:.0f}s')

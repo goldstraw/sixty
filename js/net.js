@@ -3,7 +3,7 @@
 import {joinRoom, qrcode} from '../vendor/p2p-2.js'
 import {openRelays, RELAYS} from './relay.js'
 
-const APP_ID = 'goldstraw-sixty-word-game-v4'
+const APP_ID = 'goldstraw-sixty-word-game-v5'
 const ALPHABET = 'BCDFGHJKLMNPQRSTVWXYZ23456789' // no vowels or lookalikes
 export const MAX_PLAYERS = 8
 
@@ -54,7 +54,7 @@ export function connect(code, handlers) {
   }
 
   // --- relays
-  const relays = openRelays(`goldstraw-sixty-v4:${code}`, msg => {
+  const relays = openRelays(`goldstraw-sixty-v5:${code}`, msg => {
     if (!live || !msg || typeof msg.f !== 'string' || msg.f === myId) return
     if (msg.k === 'bye') return part(msg.f)
     const known = peers.get(msg.f)?.joined, p = meet(msg.f)
@@ -117,7 +117,7 @@ export function connect(code, handlers) {
   // Relays dislike floods, so rapid score updates are merged. Only the latest one matters.
   let scoreTimer = null, latest = null
   function viaRelay(message, to) {
-    if (message.t !== 'score') return relays.send({f: myId, to, m: message})
+    if (message.t !== 'score' && message.t !== 'prog') return relays.send({f: myId, to, m: message})
     latest = {f: myId, to, m: message}
     scoreTimer ??= setTimeout(() => { scoreTimer = null; if (live) relays.send(latest) }, 400)
   }

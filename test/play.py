@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         if blocked: c.add_init_script(BLOCK)
         p = c.new_page(); p.on('pageerror', lambda e, i=i: errs.append(f'{NAMES[i]}: {e}')); ps.append(p)
     a = ps[0]; a.goto(f'{url}?secs={SECS}'); a.fill('#name', 'Ada')
-    if mode == 'solo': a.click('#solo')
+    if mode == 'solo': a.click('#solo'); a.click('#start')
     else:
         a.click('#create'); code = a.inner_text('#room-code')
         for i, p in enumerate(ps[1:], 1): p.goto(f'{url}?secs={SECS}#{code}'); p.fill('#name', NAMES[i]); p.click('#join button')
