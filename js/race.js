@@ -1,6 +1,7 @@
 // Puzzle race: the same puzzles on every phone, first to finish wins. This file is the
 // playing surface. main.js decides when a race starts and tells the other players how it goes.
 import {KINDS, ZipLine, fits, overlap, reach, shapeOf, inside, tangoSigns, tangoStart, tangoFaults, deduceTango} from './puzzles.js'
+import {tangoBoard} from './tango-board.js'
 import {ICONS} from './icons.js'
 import {sfx} from './sound.js'
 
@@ -162,23 +163,19 @@ function patchesView(p, stage, done) {
 // ---- Tango ----------------------------------------------------------------------
 function tangoView(p, stage, done) {
   const n = p.n, signs = tangoSigns(p), grid = tangoStart(p), fixed = new Set(p.given)
-  const cells = grid.map((_, c) => draw('g', {class: 't-cell', transform: `translate(${(c % n) * 100 + 50} ${Math.floor(c / n) * 100 + 50})`},
-    draw('rect', {x: -47, y: -47, width: 94, height: 94, rx: 16}),
-    draw('g', {class: 't-sun'}, draw('circle', {r: 19}), draw('path', {d: 'M0-28v-6M0 28v6M-28 0h-6M28 0h6M-20-20l-4-4M20 20l4 4M-20 20l-4 4M20-20l4-4'})),
-    draw('path', {class: 't-moon', d: 'M10-29A30 30 0 1 0 29 13A25 25 0 0 1 10-29z'})))
-  const marks = signs.map(([a, b, same]) => draw('g', {class: 't-sign', transform: `translate(${b - a === 1 ? (b % n) * 100 : (a % n) * 100 + 50} ${b - a === 1 ? Math.floor(a / n) * 100 + 50 : Math.floor(b / n) * 100})`},
-    draw('circle', {r: 17}), draw('path', {d: same ? 'M-7-4.5H7M-7 4.5H7' : 'M-6-6L6 6M6-6L-6 6'})))
-  stage.append(draw('svg', {viewBox: `0 0 ${n * 100} ${n * 100}`}, ...cells, ...marks))
+  const board = tangoBoard(n, signs), cells = board.cells, log = [] // the log is for the coach
+  const note = e => log.push({at: Date.now(), ...e})
+  stage.append(board.svg)
   let brush = null, last = null, won = false, warn = null
   const render = () => {
-    cells.forEach((g, c) => { g.classList.toggle('sun', grid[c] === 0); g.classList.toggle('moon', grid[c] === 1); g.classList.toggle('fixed', fixed.has(c)) })
+    board.paint(grid, c => fixed.has(c))
     const bad = tangoFaults(n, grid, signs), show = () => cells.forEach((g, c) => g.classList.toggle('bad', bad.has(c)))
     clearTimeout(warn)
     cells.forEach((g, c) => { if (!bad.has(c)) g.classList.remove('bad') })
     if (bad.size) warn = setTimeout(show, 600) // time to tap again for a moon before anything is called wrong
     else if (!grid.includes(-1) && !won) { won = true; done() }
   }
-  const set = (c, v) => { grid[c] = v; sfx.step(v < 0 ? 1 : v ? 4 : 8); render() }
+  const set = (c, v) => { grid[c] = v; note({c, v}); sfx.step(v < 0 ? 1 : v ? 4 : 8); render() }
   const cellAt = ([x, y], edge) => {
     const px = x * n, py = y * n
     if (px < 0 || py < 0 || px >= n || py >= n || Math.abs(px % 1 - 0.5) > edge || Math.abs(py % 1 - 0.5) > edge) return null
@@ -211,11 +208,14 @@ function tangoView(p, stage, done) {
       const c = wrong >= 0 ? wrong : grid.findIndex((v, i) => v < 0 && next[i] >= 0)
       if (c < 0) return
       grid[c] = +p.answer[c]
+      note({c, v: grid[c], hint: true})
       fixed.add(c)
       sfx.place()
       render()
     },
-    clear() { grid.forEach((_, c) => { if (!fixed.has(c)) grid[c] = -1 }); sfx.bump(); render() }
+    log, solved: () => won,
+    shown(yes, at) { note({shown: yes, at}) },
+    clear() { note({clear: true}); grid.forEach((_, c) => { if (!fixed.has(c)) grid[c] = -1 }); sfx.bump(); render() }
   }
 }
 
@@ -305,7 +305,9 @@ export function runRace(race, words, on) {
     const now = Math.max(Date.now(), startsAt)
     state.splits[at] += now - since
     since = now
+    views[at].shown?.(false, now)
     at = i
+    views[i].shown?.(true, now)
     stages.forEach((s, k) => { s.hidden = k !== i })
     tabs.forEach((t, k) => { t.classList.toggle('now', k === i); t.classList.toggle('done', state.done[k]) })
     const p = puzzles[i]
@@ -363,7 +365,8 @@ export function runRace(race, words, on) {
     e.preventDefault()
     views[at].key(e.key)
   }
-  state.stop = () => { stopped = true; clearInterval(beat) }
+  state.tangos = () => puzzles.flatMap((p, i) => (p.kind === 'tango' ? [{p, log: views[i].log, solved: views[i].solved()}] : []))
+  state.stop = () => { if (!stopped && state.time === null) views[at].shown?.(false, Date.now()); stopped = true; clearInterval(beat) }
   go(0)
   since = startsAt
   tick()

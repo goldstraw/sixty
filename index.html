@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#ffb920">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23231b3a'/><text x='16' y='23' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='19' fill='%23ffb920'>60</text></svg>">
 <link rel="preload" href="vendor/font.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=a46355dd">
+<link rel="stylesheet" href="style.css?v=e30c12fb">
 </head>
 <body data-screen="home">
 <div id="drain" aria-hidden="true"></div>
@@ -21,6 +21,7 @@
   <label class="field">Your name <input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
   <button id="create" class="big">Play with friends</button>
   <button id="solo" class="big quiet">Play alone</button>
+  <button id="home-train" class="text">Tango trainer</button>
   <form id="join" class="join">
     <input id="code" aria-label="Room code" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
     <button>Join</button>
@@ -38,6 +39,7 @@
   <div id="players" aria-live="polite"></div>
   <section id="lobby-level" class="level" role="radiogroup" aria-label="Your level"></section>
   <button id="start" class="big">Start</button>
+  <button id="lobby-train" class="big quiet" hidden>Tango trainer</button>
   <p class="notice" id="lobby-notice" role="status"></p>
   <button class="text leave">Leave room</button>
 </main>
@@ -70,8 +72,14 @@
   <p id="race-sub"></p>
   <div id="ranks"></div>
   <div id="splits"></div>
+  <div id="coach"></div>
   <section id="podium-level" class="level" role="radiogroup" aria-label="Your level next race"></section>
   <div class="dock"><button id="rerace" class="big">New race</button><div><button class="text change">Change game</button><button class="text leave">Leave</button></div></div>
+</main>
+
+<main id="trainer" class="screen" hidden>
+  <div class="train-top"><button id="train-back" class="text">Back</button><b id="train-count" role="status"></b></div>
+  <div id="train-body"></div>
 </main>
 
 <main id="results" class="screen" hidden>
@@ -90,6 +98,6 @@
 <div id="confetti" aria-hidden="true"></div>
 <button id="mute" aria-label="Sound"></button>
 <noscript>Sixty needs JavaScript.</noscript>
-<script type="module" src="app.js?v=c7050b9f"></script>
+<script type="module" src="app.js?v=3ad59303"></script>
 </body>
 </html>

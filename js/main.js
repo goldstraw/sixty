@@ -6,6 +6,7 @@ import {connect, newCode, cleanCode, inviteLink, qrSvg, myId, MAX_PLAYERS} from 
 import {sfx, unlock, isMuted, setMuted} from './sound.js'
 import {KINDS, SIZES, MAX_EACH, makeRace, validPuzzle} from './puzzles.js'
 import {runRace, clock} from './race.js'
+import {openTrainer, stopTrainer, raceReport} from './trainer.js'
 import {ICONS} from './icons.js'
 
 // ?secs=15 makes short rounds for testing. Whoever presses Start sets the length for all.
@@ -65,6 +66,7 @@ const scored = p => p.finds.reduce((t, f) => t + value(f, p), 0)
 const TEAM_NAMES = ['Plum', 'Cherry']
 
 function show(name) {
+  if (screen === 'trainer' && name !== 'trainer') stopTrainer()
   screen = name
   document.body.dataset.screen = name
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== name
@@ -300,6 +302,7 @@ function renderRoom() {
   $('players').replaceChildren(...(split
     ? [0, 1].map(t => tint(el('div', {className: 'side'}, el('b', {textContent: TEAM_NAMES[t]}), ...everyone().filter(p => teams[p.id] === t).map(chip)), t))
     : everyone().map(chip)))
+  $('lobby-train').hidden = !(race && alone)
   const none = race && !Object.values(lobby.counts).some(Boolean)
   $('start').disabled = none || (split && new Set(Object.values(teams)).size < 2)
   if (!empty) say(none ? 'Add at least one puzzle.' : $('start').disabled ? 'Each side needs at least one player.'
@@ -834,6 +837,8 @@ function endRace() {
   party = false
   show('podium')
   renderPodium()
+  const report = everyone().length < 2 ? raceReport(me.run.tangos(), focus => trainer('podium', focus)) : null
+  $('coach').replaceChildren(...(report ? [report] : []))
 }
 function takeProg(p, m) {
   if (!same(m, round) || !round.race || !Array.isArray(m.done) || p.run?.time != null || p.run?.quit) return
@@ -873,7 +878,7 @@ function renderPodium() {
   const mine = me.run?.time
   $('race-verdict').textContent = alone ? (mine != null ? clock(mine) : 'Gave up')
     : !over ? (mine != null ? 'You’re done!' : 'Out of this one') : !done ? 'Nobody finished' : first === me ? 'You win the race!' : `${first.name} wins the race`
-  $('race-sub').textContent = alone ? (mine != null ? `All ${round.puzzles.length} solved` + (me.run.penalty ? `, with ${me.run.penalty / 1000}s added for hints.` : '.') : '')
+  $('race-sub').textContent = alone ? (mine != null ? (round.puzzles.length > 1 ? `All ${round.puzzles.length} solved` : 'Solved') + (me.run.penalty ? `, with ${me.run.penalty / 1000}s added for hints.` : '.') : '')
     : !over ? 'Waiting for the others to finish.' : done && order[1]?.run?.time != null ? `By ${((order[1].run.time - first.run.time) / 1000).toFixed(1)} seconds.` : ''
   $('ranks').replaceChildren(...order.map(p => {
     const t = p.run?.time, w = wins.get(p.id) ?? 0
@@ -918,6 +923,13 @@ $('join').onsubmit = e => {
 $('start').onclick = () => (lobby.game === 'race' ? startRace() : startRound({fresh: true}))
 $('again').onclick = () => startRound()
 $('rerace').onclick = () => startRace()
+function trainer(from, focus) {
+  document.documentElement.dataset.twist = 'race'
+  show('trainer')
+  openTrainer(() => show(from), focus)
+}
+$('home-train').onclick = () => trainer('home')
+$('lobby-train').onclick = () => trainer('lobby')
 $('give-up').onclick = () => { if (me.run && me.run.time === null) { me.run.stop(); me.run.quit = true; endRace() } }
 for (const b of document.querySelectorAll('.change')) b.onclick = () => { show('lobby'); renderRoom() }
 $('invite').onclick = async () => {

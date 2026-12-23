@@ -1,0 +1,197 @@
+// The Tango coach: knows the techniques people use, says which one proves a square, reads a
+// finished game to see what was missed, and picks what to practise next. No DOM.
+import {linesOf, fillings, makeTango, tangoSigns, tangoStart} from './puzzles.js'
+
+// Easiest first. Each square is credited to the easiest technique that proves it.
+//   par: seconds a fluent player needs to find and fill one on a whole board
+export const SKILLS = {
+  sign: {name: 'Signs', par: 2.5, look: 'a sign with one side filled', tip: 'A sign with one side filled always gives you the other side. = copies it, × flips it.'},
+  pair: {name: 'Pairs', par: 2.5, look: 'two the same side by side', tip: 'Two the same side by side? The square at each end must be the opposite.'},
+  gap: {name: 'Gaps', par: 3, look: 'two the same with a gap between', tip: 'Two the same with one gap between? The gap must be the opposite.'},
+  count: {name: 'Full lines', par: 3.5, look: 'a line that has used up its suns or moons', tip: 'Once a line has all its suns, every blank left in it is a moon. And the other way round.'},
+  equals: {name: 'Blank = pairs', par: 5, look: 'an = between two blanks', tip: 'Two blanks joined by = are a pair before you fill them. If a pair of suns won’t fit there, they are moons.'},
+  cross: {name: 'Blank × pairs', par: 5.5, look: 'an × between two blanks', tip: 'Two blanks joined by × always hold one sun and one moon. Count them before you fill them.'},
+  last: {name: 'Last one', par: 7, look: 'a line that needs just one more sun or moon', tip: 'A line needs just one more sun? Test a blank: if using the sun there breaks the rest of the line, it’s a moon.'},
+  whatif: {name: 'What if', par: 9, look: 'a line where one choice can’t work', tip: 'Stuck? Try the wrong one in your head. If the line can’t be finished, it’s the other one. Start with matching ends.'}
+}
+export const ORDER = Object.keys(SKILLS)
+const RANK = Object.fromEntries(ORDER.map((s, i) => [s, i]))
+const one = v => (v ? 'moon' : 'sun'), many = v => one(v) + 's'
+
+const cache = new Map()
+function shapes(n) {
+  if (!cache.has(n)) cache.set(n, {lines: linesOf(n), all: fillings(n)})
+  return cache.get(n)
+}
+/** Each square that can be proved from one line, as {c, v, skill, line, from, why}. `from` is the
+    evidence. Squares nobody could prove yet are left out, however obvious the answer. */
+export function proofs(n, grid, signs) {
+  const {lines, all} = shapes(n), half = n / 2, found = new Map()
+  const add = (skill, line, c, v, from, why) => {
+    if (grid[c] < 0 && !(found.has(c) && RANK[found.get(c).skill] <= RANK[skill])) found.set(c, {c, v, skill, line, from, why})
+  }
+  lines.forEach((line, l) => {
+    const v = line.map(c => grid[c]), word = l < n ? 'row' : 'column', count = [0, 1].map(s => v.filter(x => x === s).length)
+    if (!v.includes(-1)) return
+    const inLine = signs.flatMap(([a, b, same]) => { const i = line.indexOf(a), j = line.indexOf(b); return i < 0 || j < 0 ? [] : [[i, j, same]] })
+    for (const [i, j, same] of inLine) for (const [a, b] of [[i, j], [j, i]]) if (v[a] >= 0) {
+      const s = same ? v[a] : 1 - v[a]
+      add('sign', line, line[b], s, [line[a]], `${same ? '= means they match' : '× means they differ'}, and the other side is a ${one(v[a])}. So this is a ${one(s)}.`)
+    }
+    for (let i = 0; i < n; i++) for (const s of [0, 1]) {
+      if (v[i] === s && v[i + 1] === s) for (const k of [i - 1, i + 2]) if (k >= 0 && k < n)
+        add('pair', line, line[k], 1 - s, [line[i], line[i + 1]], `Two ${many(s)} side by side. A third would break the rule, so this is a ${one(1 - s)}.`)
+      if (v[i] === s && v[i + 2] === s)
+        add('gap', line, line[i + 1], 1 - s, [line[i], line[i + 2]], `A ${one(s)} on each side. Another one between them makes three together, so this is a ${one(1 - s)}.`)
+    }
+    for (const s of [0, 1]) if (count[s] === half) line.forEach((c, i) => {
+      if (v[i] < 0) add('count', line, c, 1 - s, line.filter((_, k) => v[k] === s), `This ${word} already has its ${half} ${many(s)}, so every blank left is a ${one(1 - s)}.`)
+    })
+    const blankPairs = inLine.filter(([i, j]) => v[i] < 0 && v[j] < 0)
+    for (const [i, j, same] of blankPairs) if (same) for (const s of [0, 1]) {
+      const beside = [i - 1, j + 1].filter(k => v[k] === s)
+      for (const k of [i, j]) {
+        if (beside.length) add('equals', line, line[k], 1 - s, beside.map(b => line[b]), `= makes these two match. A pair of ${many(s)} next to that ${one(s)} would be three together, so both are ${many(1 - s)}.`)
+        else if (count[s] === half - 1) add('equals', line, line[k], 1 - s, line.filter((_, m) => v[m] === s), `= makes these two match, but this ${word} only has room for one more ${one(s)}. So both are ${many(1 - s)}.`)
+      }
+    }
+    const apart = [] // × pairs that don't share a square
+    for (const p of blankPairs) if (!p[2] && !apart.some(q => q.includes(p[0]) || q.includes(p[1]))) apart.push(p.slice(0, 2))
+    if (apart.length) for (const s of [0, 1]) if (count[s] + apart.length === half) {
+      const held = apart.flat()
+      line.forEach((c, i) => {
+        if (v[i] < 0 && !held.includes(i)) add('cross', line, c, 1 - s, [...held, ...v.flatMap((x, k) => (x === s ? [k] : []))].map(k => line[k]),
+          `${apart.length > 1 ? 'Each × pair holds' : 'The × pair holds'} one ${one(s)}. Count ${apart.length > 1 ? 'those' : 'that'} and this ${word} has all ${half}, so this is a ${one(1 - s)}.`)
+      })
+    }
+    const ways = all.filter(w => w.every((x, i) => v[i] < 0 || v[i] === x) && inLine.every(([i, j, same]) => (w[i] === w[j]) === same))
+    if (ways.length) line.forEach((c, i) => {
+      if (v[i] >= 0 || !ways.every(w => w[i] === ways[0][i])) return
+      const right = ways[0][i], wrong = 1 - right
+      if (count[wrong] === half - 1) {
+        // Using up the last one here makes every other blank `right`. Show what that breaks.
+        const full = v.map((x, k) => (k === i ? wrong : x < 0 ? right : x)), t = full.findIndex((x, k) => k > 1 && x === full[k - 1] && x === full[k - 2])
+        const from = t > 0 ? [t - 2, t - 1, t] : inLine.find(([a, b, same]) => (full[a] === full[b]) !== same)?.slice(0, 2) ?? []
+        add('last', line, c, right, from.filter(k => k !== i).map(k => line[k]), `Only one ${one(wrong)} left for this ${word}. Use it here and all the other blanks are ${many(right)}, which ${t > 0 ? 'makes three together' : 'breaks a sign'}. So this is a ${one(right)}.`)
+      } else add('whatif', line, c, right, line.filter((_, k) => v[k] >= 0), `Try a ${one(wrong)} here and there’s no way to finish this ${word}. So this is a ${one(right)}.`)
+    })
+  })
+  return found
+}
+/** The easiest thing to do next, or undefined. */
+export const easiest = found => [...found.values()].sort((a, b) => RANK[a.skill] - RANK[b.skill])[0]
+
+// ---- reading a finished game ------------------------------------------------------
+const middle = a => (a.length ? a.toSorted((x, y) => x - y)[a.length >> 1] : 0)
+/** log: {at, shown} when the puzzle comes and goes, {at, c, v, hint?} for a square, {at, clear}.
+    Returns the moments that cost time, dearest first, each with the proof that was on offer. */
+export function review(p, log) {
+  const n = p.n, signs = tangoSigns(p), answer = [...p.answer].map(Number), grid = tangoStart(p), fixed = new Set(p.given)
+  let since = null, spent = 0 // counts only time with this puzzle on screen
+  const moves = []
+  for (const e of log) {
+    if (since !== null) spent += e.at - since
+    since = e.shown === false ? null : e.shown || since !== null ? e.at : null
+    if (e.shown !== undefined) continue
+    const was = moves.at(-1)
+    // Tapping through a sun to get to a moon is one move, not two.
+    if (!e.clear && !e.hint && was && !was.clear && !was.hint && was.c === e.c && spent - was.end < 700) { was.v = e.v; was.end = spent } else moves.push({...e, start: spent, end: spent})
+  }
+  const plays = [], moments = []
+  let free = 0, open = new Map() // open: wrong squares still on the board
+  for (const m of moves) {
+    const think = m.start - free
+    free = m.end
+    if (m.clear) { grid.forEach((_, c) => { if (!fixed.has(c)) grid[c] = -1 }); open.clear(); continue }
+    const before = grid.map((v, c) => (v === answer[c] ? v : -1)), found = proofs(n, before, signs), step = found.get(m.c), next = easiest(found)
+    if (open.has(m.c) && m.v !== 1 - answer[m.c]) { open.get(m.c).ms += Math.min(60000, m.start - open.get(m.c).at); open.delete(m.c) }
+    const changed = grid[m.c] !== m.v
+    grid[m.c] = m.v
+    if (m.hint) fixed.add(m.c)
+    if (m.v < 0 || !changed) continue
+    const note = (kind, show, ms) => { if (show) { const x = {kind, ms, at: m.end, n, signs, grid: before, step: show, c: m.c, v: m.v}; moments.push(x); return x } }
+    if (m.hint) note('hint', before[m.c] < 0 && step ? step : next, think)
+    else if (m.v !== answer[m.c]) { const x = note(step ? 'wrong' : 'guess', step ?? next, 0); if (x) open.set(m.c, x) }
+    else if (before[m.c] < 0) {
+      plays.push({skill: step?.skill, think})
+      if (!step) note('lucky', next, 2000)
+      else moments.push({kind: 'slow', ms: think, think, at: m.end, n, signs, grid: before, step: next, c: m.c, v: m.v})
+    }
+  }
+  for (const x of open.values()) x.ms += Math.min(60000, spent - x.at)
+  const usual = middle(plays.map(x => x.think)), stall = Math.max(5000, usual * 2.5)
+  const cost = {}, kept = moments.filter(x => x.kind !== 'slow' || x.think > stall).map(x => (x.kind === 'slow' ? {...x, ms: x.think - usual} : x)).sort((a, b) => b.ms - a.ms)
+  for (const x of kept) cost[x.step.skill] = (cost[x.step.skill] ?? 0) + x.ms
+  return {ms: spent, usual, plays, moments: kept, cost, worst: Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0]}
+}
+export function caption({kind, think, step, c, v}) {
+  const put = one(v)
+  return kind === 'slow' ? `You were stuck for ${Math.round(think / 1000)} seconds.` : kind === 'hint' ? 'You took a hint.'
+    : kind === 'wrong' ? `You put a ${put} here.` : kind === 'guess' ? `You guessed a ${put} and it was wrong. This square was ready instead.`
+    : 'Right, but a guess: nothing proved it yet. This square was ready instead.'
+}
+
+// ---- what to practise -------------------------------------------------------------
+export const fresh = () => ({skills: Object.fromEntries(ORDER.map(s => [s, {tries: [], missed: 0, seen: false, hunt: false}])), games: []})
+/** Whatever was saved, made safe to use. */
+export function restore(saved) {
+  const store = fresh(), num = v => (Number.isFinite(v) ? Math.max(0, v) : 0)
+  for (const s of ORDER) {
+    const r = saved?.skills?.[s]
+    if (r) store.skills[s] = {tries: (Array.isArray(r.tries) ? r.tries : []).slice(-6).map(t => ({ok: !!t?.ok, ms: num(t?.ms), hunt: !!t?.hunt})), missed: Math.min(3, num(r.missed)), seen: !!r.seen, hunt: !!r.hunt}
+  }
+  if (Array.isArray(saved?.games)) store.games = saved.games.filter(g => g && Number.isFinite(g.ms) && g.size).slice(-60)
+  return store
+}
+export const parFor = (skill, hunt) => SKILLS[skill].par * 1000 * (hunt ? 1 : 0.7)
+/** 0 to 1: how reliably and quickly the last six went. Only whole-board drills can reach 1. */
+export const strength = (store, s) => store.skills[s].tries.reduce((t, x) => t + (x.ok ? Math.min(1, parFor(s, x.hunt) / Math.max(1, x.ms)) * (x.hunt ? 1 : 0.6) : 0), 0) / 6
+export const grade = (store, s) => { const r = store.skills[s], v = strength(store, s); return !r.tries.length ? 'New' : v >= 0.8 ? 'Cracked' : v >= 0.5 ? 'Quick' : 'Learning' }
+export function record(store, s, ok, ms) {
+  const r = store.skills[s]
+  r.tries = [...r.tries, {ok, ms: Math.round(ms), hunt: r.hunt}].slice(-6)
+  r.missed = ok ? Math.max(0, r.missed - 0.5) : Math.min(3, r.missed + 0.5)
+  const two = r.tries.slice(-2)
+  if (two.length === 2 && two.every(t => t.hunt === r.hunt)) {
+    if (!r.hunt && two.every(t => t.ok && t.ms < parFor(s, false) * 2.5)) r.hunt = true // ready for the whole board
+    else if (r.hunt && two.every(t => !t.ok)) r.hunt = false // back to one line for a bit
+  }
+}
+export const missed = (store, s) => { store.skills[s].missed = Math.min(3, store.skills[s].missed + 1) }
+/** The techniques in play: the first four, then each one as the one before it settles, plus any missed in a race. */
+export const unlocked = store => ORDER.filter((s, i) => i < 4 || store.skills[s].seen || store.skills[s].missed > 0 || strength(store, ORDER[i - 1]) >= 0.3)
+/** due: skill -> turn it should come back, for ones just got wrong. */
+export function pickSkill(store, {turn, last, due, focus}, rng = Math.random) {
+  const back = ORDER.find(s => due.get(s) <= turn)
+  if (back) return back
+  if (focus && rng() < 0.6) return focus
+  const open = unlocked(store), list = open.length > 1 ? open.filter(s => s !== last) : open
+  const weight = list.map(s => 0.12 + (1 - strength(store, s)) + store.skills[s].missed * 0.6)
+  let at = rng() * weight.reduce((a, b) => a + b)
+  return list.find((_, i) => (at -= weight[i]) < 0) ?? list.at(-1)
+}
+/** A part-solved board where `skill` is the easiest way on, so nothing simpler gives it away. */
+export function position(skill, rng = Math.random) {
+  for (let k = 0; k < 600; k++) {
+    const p = makeTango('medium', rng), signs = tangoSigns(p), grid = tangoStart(p), spots = []
+    while (grid.includes(-1)) {
+      const found = proofs(p.n, grid, signs), step = easiest(found)
+      if (step.skill === skill) spots.push({n: p.n, signs, grid: [...grid], found, step})
+      const same = [...found.values()].filter(f => f.skill === step.skill), go = same[Math.floor(rng() * same.length)]
+      grid[go.c] = go.v
+    }
+    if (spots.length) return spots[Math.floor(rng() * Math.min(3, spots.length))] // early on, while there's plenty of board to search
+  }
+  return null
+}
+/** Of a few puzzles, the one that needs the weakest techniques most. */
+export function practicePuzzle(store, rng = Math.random) {
+  let best = null, top = -1
+  for (let k = 0; k < 8; k++) {
+    const p = makeTango('medium', rng), signs = tangoSigns(p), grid = tangoStart(p)
+    let need = 0
+    while (grid.includes(-1)) { const step = easiest(proofs(p.n, grid, signs)); grid[step.c] = step.v; if (RANK[step.skill] > 2) need += 1 - strength(store, step.skill) }
+    if (need > top) { top = need; best = p }
+  }
+  return best
+}

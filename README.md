@@ -8,6 +8,7 @@ Or race: everyone gets the same Zip, Patches, Tango and nine-letter anagram puzz
 - **Rules** are in `js/rules.js`: rounds, power-ups, who gets hit, targets.
 - **Peer-to-peer.** Players meet through public Nostr relays, then switch to a direct WebRTC link ([Trystero](https://github.com/dmotz/trystero)) if the network allows one. If it doesn't, the game carries on over the relays (`js/relay.js`), encrypted with a key made from the room code. That keeps out casual snooping; it isn't strong secrecy.
 - **Boards** hide a familiar 7 or 8 letter word, then the filler letters are nudged until the board is rich enough. Tune with `RICH` in `js/board.js`.
+- **Tango trainer**: `js/coach.js` names the technique that proves each square, reads solo races for what was missed, and picks what to drill. `js/trainer.js` is the screens. Progress stays on the phone.
 - **Puzzles** are generated in `js/puzzles.js` and played in `js/race.js`. Nearly all have exactly one solution, and any valid solution is accepted.
 - **Levels** are self-chosen handicaps, from Rookie to Genius (`LEVELS` in `js/rules.js`). `test/rules.test.mjs` prints how a rough player model fares with them.
 - **Live scores** send only points and word counts, except in Together. Words are sent when the minute ends, and each phone checks they are real. Bonuses are taken on trust.

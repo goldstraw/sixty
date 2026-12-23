@@ -211,9 +211,9 @@ export function makePatches(size, rng = Math.random) {
 // ---- Tango ----------------------------------------------------------------------
 // The board is a list of squares: 0 sun, 1 moon, -1 empty. A sign is a pair 'a-b' of neighbours.
 // Signs and given squares are stored without values, which are read from the answer.
-const linesOf = n => Array.from({length: n * 2}, (_, i) => Array.from({length: n}, (_, j) => (i < n ? i * n + j : j * n + i - n)))
+export const linesOf = n => Array.from({length: n * 2}, (_, i) => Array.from({length: n}, (_, j) => (i < n ? i * n + j : j * n + i - n)))
 const triple = (v, i) => i > 1 && v[i] >= 0 && v[i] === v[i - 1] && v[i] === v[i - 2]
-const fillings = n => Array.from({length: 2 ** n}, (_, k) => Array.from({length: n}, (_, i) => (k >> i) & 1))
+export const fillings = n => Array.from({length: 2 ** n}, (_, k) => Array.from({length: n}, (_, i) => (k >> i) & 1))
   .filter(v => v.reduce((a, b) => a + b) === n / 2 && !v.some((_, i) => triple(v, i)))
 /** Signs as [a, b, whether they match]. */
 export const tangoSigns = ({signs, answer}) => signs.map(s => { const [a, b] = s.split('-').map(Number); return [a, b, answer[a] === answer[b]] })
