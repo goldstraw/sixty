@@ -50,7 +50,7 @@ with sync_playwright() as pw:
             swipe(a, 6 if step == STEP[what] else 0)
             if step < STEP[what]: a.click('#again')
         mine = a.locator('.col header b').inner_text(); a.click('#results-share')
-    a.wait_for_function('window.shared'); link = a.evaluate('shared.url'); print(a.evaluate('shared.text'), len(link), 'characters'); assert '#c=' in link
+    a.wait_for_function('window.shared'); link = a.evaluate('shared.url'); print(a.evaluate('shared.text'), len(link), 'characters'); assert '#c=' in link; print(link)
     bo.goto(link); bo.wait_for_selector('#challenge:visible'); shot(bo, 'invite'); title = bo.inner_text('#challenge-title'); print(title); assert mine in title and 'Ada' in title, (mine, title)
     bo.fill('#challenge-name', 'Bo'); bo.click('#challenge-start')
     if what == 'race':
@@ -58,7 +58,9 @@ with sync_playwright() as pw:
         bo.click('#podium-share')
     else:
         a_words = a.locator('.col').first.locator('.w > span').all_inner_texts()
-        bo.wait_for_selector('#play:visible', timeout=15000); bo.wait_for_selector('#intro', state='hidden', timeout=9000); bo.wait_for_timeout(2500); shot(bo, 'live'); live = bo.locator('#scores .score').all_inner_texts(); print('live', live); assert len(live) == 2 and any('Ada' in t and not t.endswith('\n0') for t in live), live
+        bo.wait_for_selector('#play:visible', timeout=15000); bo.wait_for_selector('#intro', state='hidden', timeout=9000); bo.wait_for_timeout(2500); shot(bo, 'live'); live = bo.locator('#scores .score').all_inner_texts()
+        bo.wait_for_function("[...document.querySelectorAll('#scores .score')].some(n=>/Ada/.test(n.textContent)&&!/Ada0$/.test(n.textContent))", timeout=9000)  # the ghost scores when Ada did
+        live = bo.locator('#scores .score').all_inner_texts(); print('live', live); assert len(live) == 2
         swipe(bo, 2); shot(bo, 'result'); assert 'Ada wins the round' == bo.inner_text('#verdict'), bo.inner_text('#verdict')
         ada = bo.locator('.col:has-text("Ada")'); assert ada.locator('header b').inner_text() == mine; assert sorted(ada.locator('.w > span').all_inner_texts()) == sorted(a_words), 'words changed on the way'
         bo.click('#results-share')

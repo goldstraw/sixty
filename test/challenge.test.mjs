@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {makeRace, solvePatches, fits} from '../js/puzzles.js'
 import {Lexicon} from '../js/words.js'
-import {planRound, TWISTS} from '../js/rules.js'
+import {planRound, TWISTS, crumble, seeded} from '../js/rules.js'
 import {pack, unpack, ranked, ghostRun} from '../js/challenge.js'
 const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8')
 const unzip = read('unzip').split('\n'), common = new Lexicon(read('common'))
@@ -41,4 +41,17 @@ test('ghosts run at the pace they really did', () => {
   assert.deepEqual(ghostRun(p, 12300).done, [true, false, false]); assert.ok(Math.abs(ghostRun(p, 12300 + 8200).part - 0.5) < 0.01)
   assert.deepEqual(ghostRun(p, 50000).done, [true, true, true]); assert.equal(ghostRun(p, 50000).time, null); assert.equal(ghostRun(p, 64200).time, 64200)
   assert.deepEqual(ranked({kind: 'race', players: [{time: 5}, {time: 2}]}).players.map(q => q.time), [2, 5])
+})
+test('falling-tiles rounds replay to exactly the same words', () => {
+  for (let k = 0; k < 60; k++) {
+    const plan = planRound({step: 1, mode: 'versus', common}), r = Math.floor(Math.random() * 1e9), finds = [], said = []
+    const play = (live, i, p) => crumble(live, p, common, seeded(r + i + 1)).board
+    for (let i = 0, live = plan.board; i < 12; i++) {
+      const all = [...common.solve(live)], [w, p] = all[Math.floor(Math.random() * all.length)]
+      finds.push({p: [...p], x: 1, t: i * 1000}); said.push(w); live = play(live, i, p)
+    }
+    const c = unpack(pack({kind: 'words', r, len: 60000, step: 1, board: plan.board, gold: [], sets: [], players: [{name: 'A', level: 2, score: 1, finds}]}))
+    let live = c.board
+    assert.deepEqual(c.players[0].finds.map((f, i) => { const w = f.p.map(x => live[x]).join(''); live = play(live, i, f.p); return w }), said)
+  }
 })
