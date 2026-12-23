@@ -129,12 +129,13 @@ export function review(p, log) {
     return !next || next.clear || next.hint || next.time - e.time >= SETTLED
   })
   const plays = [], moments = []
-  let free = 0, prev = null, open = new Map() // open: wrong squares still on the board
+  let free = 0, prev = null, open = new Map(), born = new Map() // born: square -> how many had been filled when it became provable // open: wrong squares still on the board
   for (const m of moves) {
     const think = m.time - free
     free = m.time
     if (m.clear) { grid.forEach((_, c) => { if (!fixed.has(c)) grid[c] = -1 }); open.clear(); continue }
     const before = grid.map((v, c) => (v === answer[c] ? v : -1)), found = proofs(n, before, signs), step = found.get(m.c), next = easiest(found)
+    for (const c of found.keys()) if (!born.has(c)) born.set(c, plays.length)
     if (open.has(m.c) && m.v !== 1 - answer[m.c]) { open.get(m.c).ms += Math.min(60000, m.time - open.get(m.c).at); open.delete(m.c) }
     const changed = grid[m.c] !== m.v
     grid[m.c] = m.v
@@ -146,10 +147,10 @@ export function review(p, log) {
     else if (before[m.c] < 0) {
       // Was there another square ready in the line just played, and did they take one there?
       const near = c => prev !== null && (Math.floor(c / n) === Math.floor(prev / n) || c % n === prev % n)
-      plays.push({skill: step?.skill, think, ready: found.size, could: [...found.keys()].some(near), stayed: near(m.c)})
+      plays.push({skill: step?.skill, think, there: [...new Set([...found.values()].map(f => f.skill))], could: [...found.keys()].some(near), stayed: near(m.c)})
       prev = m.c
       if (!step) note('lucky', next, 2000)
-      else moments.push({kind: 'slow', ms: think - SKILLS[next.skill].pace * 1000, think, ready: found.size, at: m.time, n, signs, grid: before, step: next, c: m.c, v: m.v})
+      else moments.push({kind: 'slow', ms: think - SKILLS[next.skill].pace * 1000, think, age: plays.length - 1 - (born.get(next.c) ?? 0), at: m.time, n, signs, grid: before, step: next, c: m.c, v: m.v})
     }
   }
   for (const x of open.values()) x.ms += Math.min(60000, spent - x.at)
@@ -158,9 +159,9 @@ export function review(p, log) {
   for (const x of kept) cost[x.step.skill] = (cost[x.step.skill] ?? 0) + x.ms
   return {ms: spent, plays, moments: kept, cost, worst: Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0]}
 }
-export function caption({kind, think, ready, c, v}) {
+export function caption({kind, think, age, c, v}) {
   const put = one(v)
-  return kind === 'slow' ? `${(think / 1000).toFixed(1)} seconds here, with ${ready === 1 ? 'one square' : `${ready} squares`} ready to fill.` : kind === 'hint' ? 'You took a hint.'
+  return kind === 'slow' ? `You searched for ${(think / 1000).toFixed(1)} seconds. This one ${age > 0 ? `had been there for ${age} ${age === 1 ? 'move' : 'moves'}` : 'had just appeared'}.` : kind === 'hint' ? 'You took a hint.'
     : kind === 'wrong' ? `You put a ${put} here.` : kind === 'guess' ? `You guessed a ${put} and it was wrong. This square was ready instead.`
     : 'Right, but a guess: nothing proved it yet. This square was ready instead.'
 }
@@ -172,16 +173,27 @@ export function breakdown(plays) {
     return {skill, count: own.length, total, each: total / own.length, over: total - own.length * SKILLS[skill].pace * 1000}
   }).filter(x => x.count).sort((a, b) => b.over - a.over)
 }
-/** The one habit most worth changing, from how they moved round the board. */
-export function habit(plays) {
+const COUNTING = ['count', 'cross', 'last', 'whatif'] // the rest can be seen from the squares next door
+/** What they aren't seeing, and where to look for it. Nobody sees a square and leaves it, so a
+    slow move always means the square went unnoticed. */
+export function blindSpot(plays) {
   const mean = a => a.reduce((t, x) => t + x.think, 0) / a.length, s = ms => `${(ms / 1000).toFixed(1)}s`
+  const known = plays.filter(x => x.skill), counted = known.filter(x => COUNTING.includes(x.skill)), beside = known.filter(x => !COUNTING.includes(x.skill))
+  const often = a => a.filter(x => x.think > 2000).length >= 3 // one long stall isn't a blind spot
+  if (counted.length >= 3 && beside.length >= 3) {
+    const a = mean(counted), b = mean(beside)
+    if (a > b * 1.6 && (a - b) * counted.length > 4000 && often(counted)) return `You’re not noticing when a line fills up. The ${counted.length} squares that needed counting took ${s(a)} each. The ones you can see from their neighbours took ${s(b)}. Each time you fill a square, count its row and its column.`
+    if (b > a * 1.6 && (b - a) * beside.length > 4000 && often(beside)) return `You’re quick at counting lines, but slow to see what neighbours give you: ${s(b)} each, against ${s(a)}. Each time you fill a square, look at the two squares on every side of it, and any sign it touches.`
+  }
   const near = plays.filter(x => x.stayed && x.could), away = plays.filter(x => x.could && !x.stayed)
-  if (near.length >= 4 && away.length >= 4 && mean(away) > mean(near) + 400) return `${away.length} times you left a row or column that still had a square ready. Those moves took ${s(mean(away))} each. Staying in the line took ${s(mean(near))}. Check the line you just changed before looking anywhere else.`
-  const slow = plays.filter(x => x.think > 2000), ready = slow.reduce((t, x) => t + x.ready, 0) / slow.length
-  if (slow.length >= 4 && ready >= 2.5) return `On your ${slow.length} slowest moves, about ${Math.round(ready)} squares were ready each time. You don’t need the best one. Take the first you see.`
-  if (slow.length >= 4) return `${slow.length} moves took over 2 seconds, mostly with only a square or two to find. That’s about spotting patterns faster, so drills will help most.`
-  if (mean(plays) > 1300) return `You’re steady at ${s(mean(plays))} a square, with no big stalls. The time to save is between squares: look for the next one while you’re still tapping this one.`
-  return 'Your moves are quick and even. To go faster, look for the next square while you’re still tapping this one.'
+  if (near.length >= 4 && away.length >= 4 && mean(away) > mean(near) + 400) return `${away.length} times, the square you’d just filled gave you another in the same row or column, and you missed it. Finding one somewhere else took ${s(mean(away))}, against ${s(mean(near))}. Look along both lines before you look away.`
+  const long = plays.filter(x => x.think > 2000)
+  if (long.length >= 4) {
+    const there = ORDER.map(k => [k, long.filter(x => x.there.includes(k)).length]).sort((a, b) => b[1] - a[1])[0]
+    return `You had ${long.length} long searches. In ${there[1]} of them you missed ${SKILLS[there[0]].look}. ${SKILLS[there[0]].tip}`
+  }
+  if (mean(plays) > 1300) return `You’re steady at ${s(mean(plays))} a square, with no blind spot. Start looking for the next square while you’re still tapping this one.`
+  return 'Quick all the way through, with no blind spot. To go faster, look for the next square while you’re still tapping this one.'
 }
 
 // ---- what to practise -------------------------------------------------------------

@@ -1,6 +1,6 @@
 // The Tango trainer: quick drills that adapt to you, a puzzle with a coach watching, and the
 // report after a solo race. What to practise is decided in coach.js.
-import {SKILLS, ORDER, proofs, best, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle, sprintPuzzle, breakdown, habit} from './coach.js'
+import {SKILLS, ORDER, proofs, best, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle, sprintPuzzle, breakdown, blindSpot} from './coach.js'
 import {tangoSigns, tangoStart} from './puzzles/tango.js'
 import {tangoBoard} from './views/tango-board.js'
 import {$, el, clock} from './dom.js'
@@ -19,11 +19,11 @@ const body = (...kids) => { hush(); $('train-body').replaceChildren(...kids); sc
 const big = (text, onclick, quiet) => el('button', {className: 'big' + (quiet ? ' quiet' : ''), textContent: text, onclick})
 const meter = s => { const i = el('i'); i.style.width = `${Math.round(strength(store, s) * 100)}%`; return el('span', {className: 'meter' + (grade(store, s) === 'Cracked' ? ' full' : '')}, i) }
 
-/** focus: a technique to drill, or 'sprint'. */
+/** focus: a technique to drill, or 'sprint', or 'sprint gap' and so on. */
 export function openTrainer(goBack, focus) {
   back = goBack
   store = load()
-  if (focus === 'sprint') sprint(); else if (focus) session(focus); else menu()
+  if (focus?.startsWith('sprint')) sprint(focus.slice(7)); else if (focus) session(focus); else menu()
 }
 function menu() {
   $('train-count').textContent = ''
@@ -32,7 +32,7 @@ function menu() {
   body(el('h2', {textContent: 'Tango trainer'}),
     el('p', {className: 'train-lede', textContent: costly ? `${SKILLS[costly].name} have been costing you time, so you’ll see more of those.`
       : 'Four patterns fill almost every square. Learn to see them without thinking, then learn the few tricks for when you’re stuck.'}),
-    big('Start training', () => session()), big(`60-second sprint${store.sprint ? ` (best ${store.sprint})` : ''}`, sprint, true), big('Play with a coach', coached, true),
+    big('Start training', () => session()), big(`60-second sprint${store.sprint ? ` (best ${store.sprint})` : ''}`, () => sprint(), true), big('Play with a coach', coached, true),
     el('div', {className: 'skills'}, ...ORDER.map(s => el('button', {onclick: () => session(s)}, el('b', {textContent: SKILLS[s].name}), el('span', {textContent: grade(store, s)}), meter(s)))),
     el('p', {className: 'train-lede', textContent: games.length ? `Medium Tango alone: best ${clock(Math.min(...games))}, ${games.length > 1 ? `last ${Math.min(5, games.length)} average ${clock(mean(games.slice(-5)))}` : 'one played'}.` : 'Tap a pattern to work on that one. Solo races also feed in here.'}))
 }
@@ -199,10 +199,26 @@ function coached() {
 
 // ---- sprint -----------------------------------------------------------------------
 // Board after board for a minute, using only the basics. For speed, so nothing stops to explain.
-function sprint() {
+// With a skill, each board has one thing to find, and nothing easier than that skill gives it.
+function sprint(skill) {
   let ends = performance.now() + SPRINT, count = 0, b = null, over = false
-  const say = el('p', {className: 'train-say', textContent: 'Fill as many squares as you can. A wrong one costs 3 seconds.'}), holder = el('div'), left = () => Math.max(0, ends - performance.now())
+  const say = el('p', {className: 'train-say', textContent: skill ? `${SKILLS[skill].tip} Find one, and the board changes. A wrong one costs 3 seconds.` : 'Fill as many squares as you can. A wrong one costs 3 seconds.'}), holder = el('div'), left = () => Math.max(0, ends - performance.now())
+  const one = () => {
+    const item = position(skill), grid = [...item.grid], good = ([c, {v}]) => item.found.get(c)?.v === v
+    b = playBoard(item.n, item.signs, grid, {patience: (pending, v) => ([...pending].every(good) ? (v ? 0 : 450) : 1500), settle(pending) {
+      const wrong = [...pending].filter(x => !good(x))
+      for (const [c] of wrong) { b.clear(c); ends -= 3000 }
+      if (wrong.length) { sfx.bad(); say.textContent = 'You can’t prove that one yet. −3 seconds.'; return }
+      count++
+      say.textContent = `${count} found`
+      b.stop()
+      sfx.place()
+      if (!over) one()
+    }})
+    holder.replaceChildren(b.box)
+  }
   const board = () => {
+    if (skill) return one()
     const p = sprintPuzzle(), grid = tangoStart(p), answer = [...p.answer].map(Number), full = () => grid.every((v, c) => v === answer[c])
     b = playBoard(p.n, tangoSigns(p), grid, {patience: () => (full() ? 120 : 1500), settle(pending) {
       const wrong = [...pending].filter(([c, {v}]) => v !== answer[c]).map(([c]) => c)
@@ -214,7 +230,7 @@ function sprint() {
     holder.replaceChildren(b.box)
   }
   board()
-  body(el('h2', {textContent: '60-second sprint'}), holder, say)
+  body(el('h2', {textContent: skill ? `${SKILLS[skill].name} sprint` : '60-second sprint'}), holder, say)
   const tick = setInterval(() => {
     $('train-count').textContent = `${Math.ceil(left() / 1000)}s`
     if (left()) return
@@ -222,13 +238,19 @@ function sprint() {
     over = true
     b.check() // whatever is on the board counts
     b.stop()
+    if (skill) {
+      sfx.end()
+      $('train-count').textContent = 'Time!'
+      return body(el('h2', {textContent: `${count} found`}), el('p', {className: 'train-lede', textContent: `${count ? `${secs(SPRINT / count)} each. ` : ''}${SKILLS[skill].tip}`}),
+        big('Go again', () => sprint(skill)), big('60-second sprint, all patterns', () => sprint(), true), el('button', {className: 'text', textContent: 'All patterns', onclick: menu}))
+    }
     const was = store.sprint
     store.sprint = Math.max(was, count)
     save(store)
     sfx.end()
     $('train-count').textContent = 'Time!'
     body(el('h2', {textContent: `${count} squares`}), el('p', {className: 'train-lede', textContent: `${count ? `${secs(SPRINT / count)} a square. ` : ''}${count > was ? (was ? `New best, up from ${was}.` : 'That’s your first score to beat.') : `Your best is ${was}.`} A Medium Tango has about 29 squares to fill.`}),
-      big('Go again', sprint), big('Start training', () => session(), true), el('button', {className: 'text', textContent: 'All patterns', onclick: menu}))
+      big('Go again', () => sprint()), big('Start training', () => session(), true), el('button', {className: 'text', textContent: 'All patterns', onclick: menu}))
   }, 100)
   timers.push(tick)
 }
@@ -253,7 +275,7 @@ export function raceReport(games, train) {
   save(store)
   const guesses = moments.filter(m => m.kind === 'guess' || m.kind === 'lucky').length, wrong = moments.filter(m => m.kind === 'wrong' || m.kind === 'guess').length, top = moments.slice(0, 4), longest = Math.max(...parts.map(x => x.total))
   const node = el('section', {className: 'coach'}, el('h3', {textContent: 'Your Tango'}), ...lines.map(t => el('b', {textContent: t})))
-  if (parts.length) node.append(el('p', {className: 'coach-habit', textContent: habit(plays)}),
+  if (parts.length) node.append(el('p', {className: 'coach-habit', textContent: blindSpot(plays)}),
     el('b', {textContent: 'Where the time went'}), el('div', {className: 'skills'}, ...parts.map(x => {
       const i = el('i')
       i.style.width = `${(x.total / longest) * 100}%`
@@ -278,7 +300,7 @@ export function raceReport(games, train) {
     node.append(head, holder, why)
     if (top.length > 1) node.append(el('div', {className: 'coach-nav'}, el('button', {className: 'small', textContent: 'Back', onclick: move(-1)}), count, el('button', {className: 'small', textContent: 'Next', onclick: move(1)})))
   }
-  node.append(big(worst ? `Train ${SKILLS[worst].name.toLowerCase()}` : 'Tango trainer', () => train(worst), true), big('60-second sprint', () => train('sprint'), true))
+  node.append(big(worst ? `Train ${SKILLS[worst].name.toLowerCase()}` : 'Tango trainer', () => train(worst), true), big(worst ? `${SKILLS[worst].name} sprint` : '60-second sprint', () => train(worst ? `sprint ${worst}` : 'sprint'), true))
   return node
 }
 document.addEventListener('click', e => { if (e.target.id === 'train-back') { hush(); back() } })

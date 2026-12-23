@@ -74,8 +74,13 @@ with sync_playwright() as pw:
             s = q['steps'][0]; put(STAGE, 6, s['c'], s['v']); p.wait_for_timeout(250)
         p.wait_for_selector('#podium:visible', timeout=5000); p.wait_for_timeout(400); shot('report', True); assert fits()
         print(p.locator('.coach > b').all_inner_texts(), '|', p.inner_text('.coach-habit'), '|', p.locator('.coach .skills > div').all_inner_texts())
-        assert 'ready to fill' in p.inner_text('.coach-head') and 'a square' in p.inner_text('.coach > b >> nth=0'); assert p.locator('.coach .skills > div').count() >= 2
+        assert 'You searched for' in p.inner_text('.coach-head') and 'a square' in p.inner_text('.coach > b >> nth=0'); assert p.locator('.coach .skills > div').count() >= 2
         if p.locator('.coach-nav').count(): p.click('.coach-nav button:text-is("Next")'); print(p.inner_text('.coach-head'), '|', p.inner_text('.coach-why')); shot('report2', True)
+        p.locator('.coach .big', has_text='sprint').click(); found = 0  # a sprint on just the weak pattern
+        print(p.inner_text('#train-body h2'))
+        for _ in range(6):
+            s = p.evaluate(READ, BOARD)['steps'][0]; put(BOARD, 6, s['c'], s['v']); p.wait_for_function("n=>[`${n} found`,`${n} squares`].includes(document.querySelector('.train-say').textContent)", arg=found + 1, timeout=3000); found += 1
+        shot('one-sprint'); p.click('#train-back'); p.wait_for_selector('#podium:visible')
         p.locator('.coach .big').first.click(); p.wait_for_selector('#trainer:visible'); p.click('#train-back'); p.wait_for_selector('#podium:visible')
         p.click('#rerace'); p.wait_for_selector('#race:visible', timeout=9000)
     if what == 'sprint':

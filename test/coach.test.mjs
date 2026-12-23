@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeTango, tangoSigns, tangoStart} from '../js/puzzles.js'
-import {SKILLS, ORDER, proofs, easiest, best, opens, breakdown, habit, sprintPuzzle, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
+import {SKILLS, ORDER, proofs, easiest, best, opens, breakdown, blindSpot, sprintPuzzle, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
 
 const row = (text, signs = []) => { const grid = Array(36).fill(-1); [...text].forEach((ch, i) => { grid[i] = {S: 0, M: 1, _: -1}[ch] }); return proofs(6, grid, signs) }
 const says = (text, c, signs) => { const f = row(text, signs).get(c); return f && [f.skill, 'SM'[f.v]] }
@@ -86,12 +86,16 @@ test('someone slow all over is told where the time went, not that they were perf
     const p = makeTango('medium'), r = review(p, played(p, 4500)), parts = breakdown(r.plays) // every square evenly slow
     assert.ok(r.moments.length > 5 && r.moments.every(m => m.kind === 'slow')); assert.ok(r.worst)
     assert.equal(parts.reduce((t, x) => t + x.count, 0), r.plays.length); assert.ok(parts[0].over > 5000)
-    assert.ok(Math.abs(parts.reduce((t, x) => t + x.total, 0) - r.ms) < 300); assert.doesNotMatch(habit(r.plays), /quick and even/)
-    assert.match(habit(review(p, played(p, 900)).plays), /quick and even/)
-    assert.match(habit(review(p, played(p, 1600)).plays), /steady/)
+    assert.ok(Math.abs(parts.reduce((t, x) => t + x.total, 0) - r.ms) < 300); assert.doesNotMatch(blindSpot(r.plays), /Quick all the way/)
+    assert.match(blindSpot(review(p, played(p, 900)).plays), /Quick all the way/)
+    assert.match(blindSpot(review(p, played(p, 1600)).plays), /steady/)
   }
-  const jumpy = Array.from({length: 20}, (_, i) => ({skill: 'pair', think: i % 2 ? 4000 : 1000, ready: 4, could: true, stayed: !(i % 2)}))
-  assert.match(habit(jumpy), /10 times you left.*4\.0s each.*1\.0s/)
+  const jumpy = Array.from({length: 20}, (_, i) => ({skill: 'pair', think: i % 2 ? 4000 : 1000, there: ['pair'], could: true, stayed: !(i % 2)}))
+  assert.match(blindSpot(jumpy), /^10 times.*4\.0s, against 1\.0s/)
+  // A real game: quick with neighbours, slow to notice full lines
+  const real = [['count', 6, 5300], ['gap', 1, 2900], ['last', 2, 5200], ['pair', 11, 1200], ['sign', 8, 1000], ['cross', 1, 1800]].flatMap(([skill, n, think]) => Array(n).fill({skill, think, there: [skill], could: true, stayed: true}))
+  const stall = real.map((x, i) => ({...x, think: i ? 1000 : 30000})); assert.doesNotMatch(blindSpot(stall), /fills up|neighbours/)
+  assert.match(blindSpot(real), /line fills up. The 9 squares that needed counting took 4\.9s each.*1\.2s/)
 })
 test('sprint boards need only the basics', () => {
   for (let k = 0; k < 20; k++) { const p = sprintPuzzle(), signs = tangoSigns(p), g = tangoStart(p); while (g.includes(-1)) { const s = easiest(proofs(6, g, signs)); assert.ok(ORDER.indexOf(s.skill) < 4); g[s.c] = s.v } }
