@@ -35,9 +35,13 @@ with sync_playwright() as pw:
             if turn == 6 and 6 not in seen:  # the wrong symbol, even a moon where the first tap makes the right sun
                 seen.add(6); s = q['steps'][0]; put(BOARD, q['n'], s['c'], 1 - s['v']); big('Next').wait_for(timeout=5000); wrong += 1; assert 'Not quite' in p.inner_text('.train-say'); big('Next').click(); continue
             if turn == 5: seen.add(turn); p.click('text=Show me'); wrong += 1; shot('shown'); big('Next').click(); continue
-            s = q['steps'][0]; put(BOARD, q['n'], s['c'], s['v'])
+            s = q['steps'][0]
+            if turn == 10: p.wait_for_timeout(9000 if hunt else 7000); p.wait_for_timeout(9000 if s['skill'] not in ('sign', 'pair', 'gap', 'count') else 0)  # a slow one on purpose
+            put(BOARD, q['n'], s['c'], s['v'])
             if turn == 1: p.wait_for_timeout(120); shot('right')
-            p.wait_for_function("t=>document.querySelector('#train-count').textContent!==t", arg=t, timeout=4000)
+            slow = 'document.querySelector("#train-body .train-go .big")'  # a slow answer explains itself and waits
+            p.wait_for_function("t=>document.querySelector('#train-count').textContent!==t||" + slow, arg=t, timeout=4000)
+            if label.inner_text() == t and big('Next').count(): print('slow answer:', p.inner_text('.train-say')); assert p.locator(BOARD + '.right').count() == 1; big('Next').click()
         shot('summary', True); assert fits(); assert p.inner_text('#train-body h2') == f'{16 - wrong} of 16 right', p.inner_text('#train-body h2')
         p.click('text=All patterns'); shot('after', True); print(p.locator('.skills span:not(.meter)').all_inner_texts())
         p.reload(); p.click('#home-train'); assert p.locator('.skills span:text-is("New")').count() < 8  # it remembers
