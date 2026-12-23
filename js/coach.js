@@ -4,15 +4,16 @@ import {linesOf, fillings, makeTango, tangoSigns, tangoStart} from './puzzles/ta
 
 // Easiest first. Each square is credited to the easiest technique that proves it.
 //   par: seconds a fluent player needs to find and fill one on a whole board
+//   pace: seconds a square to aim for in the flow of a real game. My estimates, not measurements.
 export const SKILLS = {
-  sign: {name: 'Signs', par: 2.5, look: 'a sign with one side filled', tip: 'A sign with one side filled always gives you the other side. = copies it, × flips it.'},
-  pair: {name: 'Pairs', par: 2.5, look: 'two the same side by side', tip: 'Two the same side by side? The square at each end must be the opposite.'},
-  gap: {name: 'Gaps', par: 3, look: 'two the same with a gap between', tip: 'Two the same with one gap between? The gap must be the opposite.'},
-  count: {name: 'Full lines', par: 3.5, look: 'a line that has used up its suns or moons', tip: 'Once a line has all its suns, every blank left in it is a moon. And the other way round.'},
-  equals: {name: 'Blank = pairs', par: 5, look: 'an = between two blanks', tip: 'Two blanks joined by = are a pair before you fill them. If a pair of suns won’t fit there, they are moons.'},
-  cross: {name: 'Blank × pairs', par: 5.5, look: 'an × between two blanks', tip: 'Two blanks joined by × always hold one sun and one moon. Count them before you fill them.'},
-  last: {name: 'Last one', par: 7, look: 'a line that needs just one more sun or moon', tip: 'A line needs just one more sun? Test a blank: if using the sun there breaks the rest of the line, it’s a moon.'},
-  whatif: {name: 'What if', par: 9, look: 'a line where one choice can’t work', tip: 'Stuck? Try the wrong one in your head. If the line can’t be finished, it’s the other one. Start with matching ends.'}
+  sign: {name: 'Signs', par: 2.5, pace: 1.2, look: 'a sign with one side filled', tip: 'A sign with one side filled always gives you the other side. = copies it, × flips it.'},
+  pair: {name: 'Pairs', par: 2.5, pace: 1.2, look: 'two the same side by side', tip: 'Two the same side by side? The square at each end must be the opposite.'},
+  gap: {name: 'Gaps', par: 3, pace: 1.5, look: 'two the same with a gap between', tip: 'Two the same with one gap between? The gap must be the opposite.'},
+  count: {name: 'Full lines', par: 3.5, pace: 1.2, look: 'a line that has used up its suns or moons', tip: 'Once a line has all its suns, every blank left in it is a moon. And the other way round.'},
+  equals: {name: 'Blank = pairs', par: 5, pace: 3, look: 'an = between two blanks', tip: 'Two blanks joined by = are a pair before you fill them. If a pair of suns won’t fit there, they are moons.'},
+  cross: {name: 'Blank × pairs', par: 5.5, pace: 3.5, look: 'an × between two blanks', tip: 'Two blanks joined by × always hold one sun and one moon. Count them before you fill them.'},
+  last: {name: 'Last one', par: 7, pace: 5, look: 'a line that needs just one more sun or moon', tip: 'A line needs just one more sun? Test a blank: if using the sun there breaks the rest of the line, it’s a moon.'},
+  whatif: {name: 'What if', par: 9, pace: 6, look: 'a line where one choice can’t work', tip: 'Stuck? Try the wrong one in your head. If the line can’t be finished, it’s the other one. Start with matching ends.'}
 }
 export const ORDER = Object.keys(SKILLS)
 const RANK = Object.fromEntries(ORDER.map((s, i) => [s, i]))
@@ -108,7 +109,6 @@ const keyOf = s => `${s.skill} ${s.line[0]} ${s.line[1]} ${s.v}`
 
 // ---- reading a finished game ------------------------------------------------------
 const SETTLED = 8000
-const middle = a => (a.length ? a.toSorted((x, y) => x - y)[a.length >> 1] : 0)
 /** log: {at, shown} when the puzzle comes and goes, {at, c, v, hint?} for a square, {at, clear}.
     Returns the moments that cost time, dearest first, each with the proof that was on offer. */
 export function review(p, log) {
@@ -129,7 +129,7 @@ export function review(p, log) {
     return !next || next.clear || next.hint || next.time - e.time >= SETTLED
   })
   const plays = [], moments = []
-  let free = 0, open = new Map() // open: wrong squares still on the board
+  let free = 0, prev = null, open = new Map() // open: wrong squares still on the board
   for (const m of moves) {
     const think = m.time - free
     free = m.time
@@ -144,26 +144,48 @@ export function review(p, log) {
     if (m.hint) note('hint', before[m.c] < 0 && step ? step : next, think)
     else if (m.v !== answer[m.c]) { const x = note(step ? 'wrong' : 'guess', step ?? next, 0); if (x) open.set(m.c, x) }
     else if (before[m.c] < 0) {
-      plays.push({skill: step?.skill, think})
+      // Was there another square ready in the line just played, and did they take one there?
+      const near = c => prev !== null && (Math.floor(c / n) === Math.floor(prev / n) || c % n === prev % n)
+      plays.push({skill: step?.skill, think, ready: found.size, could: [...found.keys()].some(near), stayed: near(m.c)})
+      prev = m.c
       if (!step) note('lucky', next, 2000)
-      else moments.push({kind: 'slow', ms: think, think, at: m.time, n, signs, grid: before, step: next, c: m.c, v: m.v})
+      else moments.push({kind: 'slow', ms: think - SKILLS[next.skill].pace * 1000, think, ready: found.size, at: m.time, n, signs, grid: before, step: next, c: m.c, v: m.v})
     }
   }
   for (const x of open.values()) x.ms += Math.min(60000, spent - x.at)
-  const usual = middle(plays.map(x => x.think)), stall = Math.max(5000, usual * 2.5)
-  const cost = {}, kept = moments.filter(x => x.kind !== 'slow' || x.think > stall).map(x => (x.kind === 'slow' ? {...x, ms: x.think - usual} : x)).sort((a, b) => b.ms - a.ms)
+  // Measured against a quick pace, not against their own, or someone slow all over looks perfect.
+  const cost = {}, kept = moments.filter(x => x.kind !== 'slow' || x.ms > 1500).sort((a, b) => b.ms - a.ms)
   for (const x of kept) cost[x.step.skill] = (cost[x.step.skill] ?? 0) + x.ms
-  return {ms: spent, usual, plays, moments: kept, cost, worst: Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0]}
+  return {ms: spent, plays, moments: kept, cost, worst: Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0]}
 }
-export function caption({kind, think, step, c, v}) {
+export function caption({kind, think, ready, c, v}) {
   const put = one(v)
-  return kind === 'slow' ? `You were stuck for ${Math.round(think / 1000)} seconds.` : kind === 'hint' ? 'You took a hint.'
+  return kind === 'slow' ? `${(think / 1000).toFixed(1)} seconds here, with ${ready === 1 ? 'one square' : `${ready} squares`} ready to fill.` : kind === 'hint' ? 'You took a hint.'
     : kind === 'wrong' ? `You put a ${put} here.` : kind === 'guess' ? `You guessed a ${put} and it was wrong. This square was ready instead.`
     : 'Right, but a guess: nothing proved it yet. This square was ready instead.'
 }
 
+/** Where the time went, technique by technique, dearest first. `over` is time beyond a quick pace. */
+export function breakdown(plays) {
+  return ORDER.map(skill => {
+    const own = plays.filter(x => x.skill === skill), total = own.reduce((t, x) => t + x.think, 0)
+    return {skill, count: own.length, total, each: total / own.length, over: total - own.length * SKILLS[skill].pace * 1000}
+  }).filter(x => x.count).sort((a, b) => b.over - a.over)
+}
+/** The one habit most worth changing, from how they moved round the board. */
+export function habit(plays) {
+  const mean = a => a.reduce((t, x) => t + x.think, 0) / a.length, s = ms => `${(ms / 1000).toFixed(1)}s`
+  const near = plays.filter(x => x.stayed && x.could), away = plays.filter(x => x.could && !x.stayed)
+  if (near.length >= 4 && away.length >= 4 && mean(away) > mean(near) + 400) return `${away.length} times you left a row or column that still had a square ready. Those moves took ${s(mean(away))} each. Staying in the line took ${s(mean(near))}. Check the line you just changed before looking anywhere else.`
+  const slow = plays.filter(x => x.think > 2000), ready = slow.reduce((t, x) => t + x.ready, 0) / slow.length
+  if (slow.length >= 4 && ready >= 2.5) return `On your ${slow.length} slowest moves, about ${Math.round(ready)} squares were ready each time. You don’t need the best one. Take the first you see.`
+  if (slow.length >= 4) return `${slow.length} moves took over 2 seconds, mostly with only a square or two to find. That’s about spotting patterns faster, so drills will help most.`
+  if (mean(plays) > 1300) return `You’re steady at ${s(mean(plays))} a square, with no big stalls. The time to save is between squares: look for the next one while you’re still tapping this one.`
+  return 'Your moves are quick and even. To go faster, look for the next square while you’re still tapping this one.'
+}
+
 // ---- what to practise -------------------------------------------------------------
-export const fresh = () => ({skills: Object.fromEntries(ORDER.map(s => [s, {tries: [], missed: 0, seen: false, hunt: false}])), games: []})
+export const fresh = () => ({skills: Object.fromEntries(ORDER.map(s => [s, {tries: [], missed: 0, seen: false, hunt: false}])), games: [], sprint: 0})
 /** Whatever was saved, made safe to use. */
 export function restore(saved) {
   const store = fresh(), num = v => (Number.isFinite(v) ? Math.max(0, v) : 0)
@@ -171,6 +193,7 @@ export function restore(saved) {
     const r = saved?.skills?.[s]
     if (r) store.skills[s] = {tries: (Array.isArray(r.tries) ? r.tries : []).slice(-6).map(t => ({ok: !!t?.ok, ms: num(t?.ms), hunt: !!t?.hunt})), missed: Math.min(3, num(r.missed)), seen: !!r.seen, hunt: !!r.hunt}
   }
+  store.sprint = num(saved?.sprint)
   if (Array.isArray(saved?.games)) store.games = saved.games.filter(g => g && Number.isFinite(g.ms) && g.size).slice(-60)
   return store
 }
@@ -225,4 +248,12 @@ export function practicePuzzle(store, rng = Math.random) {
     if (need > top) { top = need; best = p }
   }
   return best
+}
+/** A puzzle the four basic techniques finish, for going flat out. */
+export function sprintPuzzle(rng = Math.random) {
+  for (;;) {
+    const p = makeTango('medium', rng), signs = tangoSigns(p), grid = tangoStart(p)
+    for (let step; grid.includes(-1) && RANK[(step = easiest(proofs(p.n, grid, signs))).skill] < 4;) grid[step.c] = step.v
+    if (!grid.includes(-1)) return p
+  }
 }

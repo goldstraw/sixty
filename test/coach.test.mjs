@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeTango, tangoSigns, tangoStart} from '../js/puzzles.js'
-import {SKILLS, ORDER, proofs, easiest, best, opens, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
+import {SKILLS, ORDER, proofs, easiest, best, opens, breakdown, habit, sprintPuzzle, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
 
 const row = (text, signs = []) => { const grid = Array(36).fill(-1); [...text].forEach((ch, i) => { grid[i] = {S: 0, M: 1, _: -1}[ch] }); return proofs(6, grid, signs) }
 const says = (text, c, signs) => { const f = row(text, signs).get(c); return f && [f.skill, 'SM'[f.v]] }
@@ -56,7 +56,7 @@ test('getting stuck, mistakes, guesses and hints are spotted and blamed on the r
     const p = makeTango('medium'), signs = tangoSigns(p)
     let want
     let r = review(p, played(p, 1500, (i, step) => { if (i === 9) { want = step; return 20000 } }))
-    assert.equal(r.moments.length, 1); assert.equal(r.moments[0].kind, 'slow'); assert.equal(r.worst, want.skill); assert.ok(Math.abs(r.moments[0].ms - 20000) < 300)
+    assert.equal(r.moments.length, 1); assert.equal(r.moments[0].kind, 'slow'); assert.equal(r.worst, want.skill); assert.ok(Math.abs(r.moments[0].ms - (21500 - SKILLS[want.skill].pace * 1000)) < 300)
     // wrong for ten seconds, then put right
     r = review(p, played(p, 1500, (i, step, log) => { if (i === 5) { want = step; const at = log.at(-1).at; log.push({at: at + 1500, c: step.c, v: 1 - step.v}); return 10000 } }))
     assert.ok(r.moments.some(m => m.kind === 'wrong' && m.step.skill === want.skill && m.c === want.c && m.ms > 9000))
@@ -78,8 +78,23 @@ test('tapping first and deciding after is not a mistake', () => {
       at += 1200
       for (const s of steps) { if (s.v) log.push({at: at += 150, c: s.c, v: 1}); grid[s.c] = s.v }
     }
-    assert.deepEqual(review(p, log).moments, [])
+    assert.deepEqual(review(p, log).moments.filter(m => m.kind !== 'slow'), [])
   }
+})
+test('someone slow all over is told where the time went, not that they were perfect', () => {
+  for (let k = 0; k < 20; k++) {
+    const p = makeTango('medium'), r = review(p, played(p, 4500)), parts = breakdown(r.plays) // every square evenly slow
+    assert.ok(r.moments.length > 5 && r.moments.every(m => m.kind === 'slow')); assert.ok(r.worst)
+    assert.equal(parts.reduce((t, x) => t + x.count, 0), r.plays.length); assert.ok(parts[0].over > 5000)
+    assert.ok(Math.abs(parts.reduce((t, x) => t + x.total, 0) - r.ms) < 300); assert.doesNotMatch(habit(r.plays), /quick and even/)
+    assert.match(habit(review(p, played(p, 900)).plays), /quick and even/)
+    assert.match(habit(review(p, played(p, 1600)).plays), /steady/)
+  }
+  const jumpy = Array.from({length: 20}, (_, i) => ({skill: 'pair', think: i % 2 ? 4000 : 1000, ready: 4, could: true, stayed: !(i % 2)}))
+  assert.match(habit(jumpy), /10 times you left.*4\.0s each.*1\.0s/)
+})
+test('sprint boards need only the basics', () => {
+  for (let k = 0; k < 20; k++) { const p = sprintPuzzle(), signs = tangoSigns(p), g = tangoStart(p); while (g.includes(-1)) { const s = easiest(proofs(6, g, signs)); assert.ok(ORDER.indexOf(s.skill) < 4); g[s.c] = s.v } }
 })
 test('hints point at what opens the board up', () => {
   let easy = 0, good = 0, count = 0, slowest = 0

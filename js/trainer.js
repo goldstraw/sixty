@@ -1,12 +1,12 @@
 // The Tango trainer: quick drills that adapt to you, a puzzle with a coach watching, and the
 // report after a solo race. What to practise is decided in coach.js.
-import {SKILLS, ORDER, proofs, best, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle} from './coach.js'
+import {SKILLS, ORDER, proofs, best, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle, sprintPuzzle, breakdown, habit} from './coach.js'
 import {tangoSigns, tangoStart} from './puzzles/tango.js'
 import {tangoBoard} from './views/tango-board.js'
 import {$, el, clock} from './dom.js'
 import {sfx} from './sound.js'
 
-const KEY = 'sixty-tango', DRILLS = 16
+const KEY = 'sixty-tango', DRILLS = 16, SPRINT = 60000
 const secs = ms => `${(ms / 1000).toFixed(1)}s`
 function load() { try { return restore(JSON.parse(localStorage.getItem(KEY))) } catch { return restore(null) } }
 const save = store => { try { localStorage.setItem(KEY, JSON.stringify(store)) } catch { /* private tab: lasts until it's closed */ } }
@@ -19,10 +19,11 @@ const body = (...kids) => { hush(); $('train-body').replaceChildren(...kids); sc
 const big = (text, onclick, quiet) => el('button', {className: 'big' + (quiet ? ' quiet' : ''), textContent: text, onclick})
 const meter = s => { const i = el('i'); i.style.width = `${Math.round(strength(store, s) * 100)}%`; return el('span', {className: 'meter' + (grade(store, s) === 'Cracked' ? ' full' : '')}, i) }
 
+/** focus: a technique to drill, or 'sprint'. */
 export function openTrainer(goBack, focus) {
   back = goBack
   store = load()
-  if (focus) session(focus); else menu()
+  if (focus === 'sprint') sprint(); else if (focus) session(focus); else menu()
 }
 function menu() {
   $('train-count').textContent = ''
@@ -31,7 +32,7 @@ function menu() {
   body(el('h2', {textContent: 'Tango trainer'}),
     el('p', {className: 'train-lede', textContent: costly ? `${SKILLS[costly].name} have been costing you time, so you’ll see more of those.`
       : 'Four patterns fill almost every square. Learn to see them without thinking, then learn the few tricks for when you’re stuck.'}),
-    big('Start training', () => session()), big('Play with a coach', coached, true),
+    big('Start training', () => session()), big(`60-second sprint${store.sprint ? ` (best ${store.sprint})` : ''}`, sprint, true), big('Play with a coach', coached, true),
     el('div', {className: 'skills'}, ...ORDER.map(s => el('button', {onclick: () => session(s)}, el('b', {textContent: SKILLS[s].name}), el('span', {textContent: grade(store, s)}), meter(s)))),
     el('p', {className: 'train-lede', textContent: games.length ? `Medium Tango alone: best ${clock(Math.min(...games))}, ${games.length > 1 ? `last ${Math.min(5, games.length)} average ${clock(mean(games.slice(-5)))}` : 'one played'}.` : 'Tap a pattern to work on that one. Solo races also feed in here.'}))
 }
@@ -196,24 +197,72 @@ function coached() {
   watch()
 }
 
+// ---- sprint -----------------------------------------------------------------------
+// Board after board for a minute, using only the basics. For speed, so nothing stops to explain.
+function sprint() {
+  let ends = performance.now() + SPRINT, count = 0, b = null, over = false
+  const say = el('p', {className: 'train-say', textContent: 'Fill as many squares as you can. A wrong one costs 3 seconds.'}), holder = el('div'), left = () => Math.max(0, ends - performance.now())
+  const board = () => {
+    const p = sprintPuzzle(), grid = tangoStart(p), answer = [...p.answer].map(Number), full = () => grid.every((v, c) => v === answer[c])
+    b = playBoard(p.n, tangoSigns(p), grid, {patience: () => (full() ? 120 : 1500), settle(pending) {
+      const wrong = [...pending].filter(([c, {v}]) => v !== answer[c]).map(([c]) => c)
+      for (const c of [...pending.keys()]) if (!wrong.includes(c)) { b.lock(c); count++ }
+      for (const c of wrong) { b.clear(c); ends -= 3000 }
+      if (wrong.length) { sfx.bad(); say.textContent = `${count} squares. Wrong: −${wrong.length * 3} seconds.` } else say.textContent = `${count} squares`
+      if (!grid.includes(-1) && !over) { b.stop(); sfx.place(); board() }
+    }})
+    holder.replaceChildren(b.box)
+  }
+  board()
+  body(el('h2', {textContent: '60-second sprint'}), holder, say)
+  const tick = setInterval(() => {
+    $('train-count').textContent = `${Math.ceil(left() / 1000)}s`
+    if (left()) return
+    clearInterval(tick)
+    over = true
+    b.check() // whatever is on the board counts
+    b.stop()
+    const was = store.sprint
+    store.sprint = Math.max(was, count)
+    save(store)
+    sfx.end()
+    $('train-count').textContent = 'Time!'
+    body(el('h2', {textContent: `${count} squares`}), el('p', {className: 'train-lede', textContent: `${count ? `${secs(SPRINT / count)} a square. ` : ''}${count > was ? (was ? `New best, up from ${was}.` : 'That’s your first score to beat.') : `Your best is ${was}.`} A Medium Tango has about 29 squares to fill.`}),
+      big('Go again', sprint), big('Start training', () => session(), true), el('button', {className: 'text', textContent: 'All patterns', onclick: menu}))
+  }, 100)
+  timers.push(tick)
+}
+
 // ---- after a solo race ------------------------------------------------------------
 /** games: [{p, log, solved}]. Updates what to practise and returns the report, or null if no Tango was played. */
 export function raceReport(games, train) {
   const seen = games.map(g => ({...g, r: review(g.p, g.log)})).filter(g => g.r.plays.length || g.r.moments.length)
   if (!seen.length) return null
   store = load()
-  const moments = seen.flatMap(g => g.r.moments).sort((a, b) => b.ms - a.ms), cost = {}
-  for (const m of moments) cost[m.step.skill] = (cost[m.step.skill] ?? 0) + m.ms
-  for (const s in cost) missed(store, s)
-  for (const g of seen) if (g.solved && !g.log.some(e => e.hint)) store.games = [...store.games, {size: g.p.n, ms: Math.round(g.r.ms)}].slice(-60)
+  const moments = seen.flatMap(g => g.r.moments).sort((a, b) => b.ms - a.ms), plays = seen.flatMap(g => g.r.plays), parts = breakdown(plays)
+  const cost = Object.fromEntries(parts.map(x => [x.skill, Math.max(0, x.over)]))
+  for (const m of moments) if (m.kind !== 'slow') cost[m.step.skill] = (cost[m.step.skill] ?? 0) + m.ms
+  const worst = Object.keys(cost).filter(s => cost[s] > 1000).sort((a, b) => cost[b] - cost[a])[0]
+  for (const s of new Set([worst, ...moments.filter(m => m.kind !== 'slow').map(m => m.step.skill)])) if (s) missed(store, s)
+  // Each finished game against the best before it, so there's always a next target.
+  const lines = seen.filter(g => g.solved && !g.log.some(e => e.hint)).map(g => {
+    const before = store.games.filter(x => x.size === g.p.n).map(x => x.ms), best = Math.min(...before), ms = Math.round(g.r.ms)
+    store.games = [...store.games, {size: g.p.n, ms}].slice(-60)
+    return `${clock(ms)}, ${secs(ms / g.r.plays.length)} a square. ${!before.length ? `Next target: ${clock(ms * 0.9)}.` : ms < best ? `Your best yet, by ${secs(best - ms)}. Next target: ${clock(ms * 0.9)}.` : `Your best is ${clock(best)}.`}`
+  })
   save(store)
-  const worst = Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0], top = moments.slice(0, 4), guesses = moments.filter(m => m.kind === 'guess' || m.kind === 'lucky').length
-  const lede = el('p', {textContent: !worst ? 'No guesses, no mistakes and you never got stuck. Now it’s all about speed.'
-    : `${SKILLS[worst].name} cost you the most, about ${Math.max(1, Math.round(cost[worst] / 1000))} seconds.${guesses > 1 ? ` You also guessed ${guesses} times.` : ''}`})
-  const node = el('section', {className: 'coach'}, el('h3', {textContent: 'Your Tango'}), lede)
+  const guesses = moments.filter(m => m.kind === 'guess' || m.kind === 'lucky').length, wrong = moments.filter(m => m.kind === 'wrong' || m.kind === 'guess').length, top = moments.slice(0, 4), longest = Math.max(...parts.map(x => x.total))
+  const node = el('section', {className: 'coach'}, el('h3', {textContent: 'Your Tango'}), ...lines.map(t => el('b', {textContent: t})))
+  if (parts.length) node.append(el('p', {className: 'coach-habit', textContent: habit(plays)}),
+    el('b', {textContent: 'Where the time went'}), el('div', {className: 'skills'}, ...parts.map(x => {
+      const i = el('i')
+      i.style.width = `${(x.total / longest) * 100}%`
+      return el('div', {}, el('b', {textContent: SKILLS[x.skill].name}), el('span', {textContent: `${x.count} × ${secs(x.each)} = ${Math.round(x.total / 1000)}s`}), el('span', {className: 'meter'}, i))
+    })))
+  if (guesses || wrong) node.append(el('p', {textContent: [guesses ? `${guesses} ${guesses === 1 ? 'guess' : 'guesses'}` : '', wrong ? `${wrong} wrong` : ''].filter(Boolean).join(', ') + '.'}))
   if (top.length) {
     let at = 0
-    const head = el('b'), why = el('p', {className: 'coach-why'}), holder = el('div', {className: 'train-board tango'}), count = el('span')
+    const head = el('b', {className: 'coach-head'}), why = el('p', {className: 'coach-why'}), holder = el('div', {className: 'train-board tango'}), count = el('span')
     const draw = () => {
       const m = top[at], b = tangoBoard(m.n, m.signs), grid = [...m.grid]
       grid[m.step.c] = m.step.v
@@ -229,7 +278,7 @@ export function raceReport(games, train) {
     node.append(head, holder, why)
     if (top.length > 1) node.append(el('div', {className: 'coach-nav'}, el('button', {className: 'small', textContent: 'Back', onclick: move(-1)}), count, el('button', {className: 'small', textContent: 'Next', onclick: move(1)})))
   }
-  node.append(big(worst ? `Train ${SKILLS[worst].name.toLowerCase()}` : 'Tango trainer', () => train(worst), true))
+  node.append(big(worst ? `Train ${SKILLS[worst].name.toLowerCase()}` : 'Tango trainer', () => train(worst), true), big('60-second sprint', () => train('sprint'), true))
   return node
 }
 document.addEventListener('click', e => { if (e.target.id === 'train-back') { hush(); back() } })

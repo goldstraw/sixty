@@ -1,5 +1,5 @@
 """One phone uses the Tango trainer, or plays a solo race badly and reads the report.
-python test/trainer.py URL SHOT_DIR drills|coach|report|countdown"""
+python test/trainer.py URL SHOT_DIR drills|coach|report|sprint|countdown"""
 import sys, time
 from playwright.sync_api import sync_playwright
 url, out, what = sys.argv[1:4]
@@ -73,11 +73,20 @@ with sync_playwright() as pw:
             if i == 9: stuck = q['steps'][0]['skill']; p.wait_for_timeout(9000)
             s = q['steps'][0]; put(STAGE, 6, s['c'], s['v']); p.wait_for_timeout(250)
         p.wait_for_selector('#podium:visible', timeout=5000); p.wait_for_timeout(400); shot('report', True); assert fits()
-        print(stuck, '|', p.inner_text('.coach > p >> nth=0'), '|', p.inner_text('.coach > b'), '|', p.inner_text('.coach-why'))
-        assert 'stuck for' in p.inner_text('.coach > b')
-        if p.locator('.coach-nav').count(): p.click('.coach-nav button:text-is("Next")'); print(p.inner_text('.coach > b'), '|', p.inner_text('.coach-why')); shot('report2', True)
-        p.click('.coach .big'); p.wait_for_selector('#trainer:visible'); p.click('#train-back'); p.wait_for_selector('#podium:visible')
+        print(p.locator('.coach > b').all_inner_texts(), '|', p.inner_text('.coach-habit'), '|', p.locator('.coach .skills > div').all_inner_texts())
+        assert 'ready to fill' in p.inner_text('.coach-head') and 'a square' in p.inner_text('.coach > b >> nth=0'); assert p.locator('.coach .skills > div').count() >= 2
+        if p.locator('.coach-nav').count(): p.click('.coach-nav button:text-is("Next")'); print(p.inner_text('.coach-head'), '|', p.inner_text('.coach-why')); shot('report2', True)
+        p.locator('.coach .big').first.click(); p.wait_for_selector('#trainer:visible'); p.click('#train-back'); p.wait_for_selector('#podium:visible')
         p.click('#rerace'); p.wait_for_selector('#race:visible', timeout=9000)
+    if what == 'sprint':
+        p.click('#home-train'); p.locator('#train-body .big', has_text='sprint').click(); shot('sprint'); placed = 0; until = time.time() + 45
+        s = p.evaluate(READ, BOARD)['steps'][0]; put(BOARD, 6, s['c'], 1 - s['v']); p.wait_for_function("document.querySelector('.train-say').textContent.includes('Wrong')", timeout=4000)
+        while time.time() < until and p.locator('#train-count').inner_text() != 'Time!':
+            q = p.evaluate(READ, BOARD)
+            if not q['steps']: p.wait_for_timeout(100); continue
+            for s in q['steps']: put(BOARD, 6, s['c'], s['v']); placed += 1
+        p.wait_for_function("document.querySelector('#train-count').textContent==='Time!'", timeout=30000); shot('sprint-end'); got = int(p.inner_text('#train-body h2').split()[0]); print(got, 'counted of', placed, '|', p.inner_text('.train-lede')); assert placed - 3 <= got <= placed
+        p.click('text=All patterns'); assert f'best {got}' in p.inner_text('#train-body')
     if what == 'countdown':  # Unzip first: its letters must stay hidden until the race starts
         p.click('#solo'); p.click('#games button:text-is("Puzzle race")')
         for k in ('Zip', 'Patches', 'Tango'): p.click(f'[aria-label="Fewer {k}"]')
