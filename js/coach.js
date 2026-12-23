@@ -1,6 +1,6 @@
 // The Tango coach: knows the techniques people use, says which one proves a square, reads a
 // finished game to see what was missed, and picks what to practise next. No DOM.
-import {linesOf, fillings, makeTango, tangoSigns, tangoStart} from './puzzles.js'
+import {linesOf, fillings, makeTango, tangoSigns, tangoStart} from './puzzles/tango.js'
 
 // Easiest first. Each square is credited to the easiest technique that proves it.
 //   par: seconds a fluent player needs to find and fill one on a whole board

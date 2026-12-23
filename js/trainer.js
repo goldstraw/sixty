@@ -1,15 +1,13 @@
 // The Tango trainer: quick drills that adapt to you, a puzzle with a coach watching, and the
 // report after a solo race. What to practise is decided in coach.js.
 import {SKILLS, ORDER, proofs, easiest, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle} from './coach.js'
-import {tangoSigns, tangoStart} from './puzzles.js'
-import {tangoBoard} from './tango-board.js'
+import {tangoSigns, tangoStart} from './puzzles/tango.js'
+import {tangoBoard} from './views/tango-board.js'
+import {$, el, clock} from './dom.js'
 import {sfx} from './sound.js'
 
 const KEY = 'sixty-tango', DRILLS = 16
-const $ = id => document.getElementById(id)
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n }
 const secs = ms => `${(ms / 1000).toFixed(1)}s`
-const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 function load() { try { return restore(JSON.parse(localStorage.getItem(KEY))) } catch { return restore(null) } }
 const save = store => { try { localStorage.setItem(KEY, JSON.stringify(store)) } catch { /* private tab: lasts until it's closed */ } }
 let store = load(), timers = [], back = () => {}

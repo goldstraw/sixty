@@ -1,5 +1,6 @@
 // Draws a Tango board. Shared by the race, the trainer and the race report.
-const draw = (tag, attrs, ...kids) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n }
+import {draw} from '../dom.js'
+
 export function tangoBoard(n, signs) {
   const cells = Array.from({length: n * n}, (_, c) => draw('g', {class: 't-cell', transform: `translate(${(c % n) * 100 + 50} ${Math.floor(c / n) * 100 + 50})`},
     draw('rect', {x: -47, y: -47, width: 94, height: 94, rx: 16}),

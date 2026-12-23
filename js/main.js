@@ -5,21 +5,16 @@ import {MODES, TWISTS, POWERS, LEVELS, REGULAR, advice, scramble, planRound, see
 import {connect, newCode, cleanCode, inviteLink, qrSvg, myId, MAX_PLAYERS} from './net.js'
 import {sfx, unlock, isMuted, setMuted} from './sound.js'
 import {KINDS, SIZES, MAX_EACH, makeRace, validPuzzle} from './puzzles.js'
-import {runRace, clock} from './race.js'
+import {runRace} from './race.js'
+import {$, el, clock} from './dom.js'
 import {openTrainer, stopTrainer, raceReport} from './trainer.js'
 import {ICONS} from './icons.js'
 
 // ?secs=15 makes short rounds for testing. Whoever presses Start sets the length for all.
 const ROUND_MS = Math.min(120, Math.max(8, Number(new URLSearchParams(location.search).get('secs')) || 60)) * 1000
 const COUNTDOWN_MS = 5000
-const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-GB')
 const plural = n => `${n} ${n === 1 ? 'word' : 'words'}`
-const el = (tag, props = {}, ...kids) => {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...kids)
-  return node
-}
 const icon = (name, cls = '') => el('span', {className: 'icon ' + cls, innerHTML: ICONS[name]})
 const tint = (node, colour) => { node.style.setProperty('--c', `var(--p${colour})`); return node }
 
