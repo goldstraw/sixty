@@ -6,6 +6,7 @@ export const ICONS = {
   finale: svg('<path d="M6 3v18M6 4h13l-3 4.500 3 4.500H6" fill="currentColor"/>'),
   zip: svg('<path d="M5 5h14v7H5v7h14"/><circle cx="5" cy="5" r="2.200" fill="currentColor"/><circle cx="19" cy="19" r="2.200" fill="currentColor"/>'),
   patches: svg('<rect x="3" y="3" width="11" height="8" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="18" rx="2"/><rect x="3" y="14" width="11" height="7" rx="2"/>'),
+  tango: svg('<circle cx="7.500" cy="7.500" r="4.500" fill="currentColor"/><path d="M16 12a5 5 0 105 6.500A4.500 4.500 0 0116 12z" fill="currentColor"/><path d="M4 20L20 4" stroke-width="1.600"/>'),
   anagram: svg('<path d="M4 19L8.500 6h1L14 19M5.500 15h7"/><path d="M16 9h5m-2-2.500L21.500 9 19 11.500M21 16h-5m2-2.500L15.500 16l2.500 2.500"/>'),
   double: '<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor">×2</text></svg>',
   reveal: svg('<path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),

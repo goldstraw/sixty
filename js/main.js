@@ -52,7 +52,7 @@ const me = {id: myId, name: localStorage.getItem('sixty-name') || '', colour: 0,
 const others = new Map() // id -> same shape, plus away
 let net = null, code = '', round = null, screen = 'home'
 // The lobby's settings are shared. The latest change wins; ties go to the higher id.
-const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, anagram: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
+const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, tango: 1, anagram: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
 let lobby = freshLobby(), alone = false // alone: practising without a room
 const everyone = () => [me, ...others.values()]
 const find = id => (id === myId ? me : others.get(id))
@@ -801,7 +801,7 @@ async function startRace() {
   net?.send(raceMessage(), {sure: true})
 }
 async function takeRace(m) {
-  if (!Array.isArray(m.puzzles) || !m.puzzles.length || m.puzzles.length > MAX_EACH * 3 || !m.puzzles.every(validPuzzle) || !Number.isFinite(m.ms)) return
+  if (!Array.isArray(m.puzzles) || !m.puzzles.length || m.puzzles.length > MAX_EACH * Object.keys(KINDS).length || !m.puzzles.every(validPuzzle) || !Number.isFinite(m.ms)) return
   const startsAt = Date.now() - m.ms
   if (!newer(m, round) || !(await dictionary()) || !net || !newer(m, round)) return
   beginRace({n: m.n, r: m.r, puzzles: m.puzzles, levels: m.levels ?? {}, wins: m.wins ?? {}, startsAt})

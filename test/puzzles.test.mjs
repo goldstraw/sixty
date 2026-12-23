@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES} from '../js/puzzles.js'
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango} from '../js/puzzles.js'
 const nine = readFileSync(new URL('../data/nine.txt', import.meta.url), 'utf8').split('\n')
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
@@ -53,6 +53,29 @@ test('patches: dragging too far stops at whatever is in the way', () => {
   assert.deepEqual(reach([3, 0], [0, 1], q, new Map([[0, [0, 0, 1, 2]]])), [1, 0, 3, 2])
   assert.deepEqual(reach([0, 3], [3, 3], p, over), [0, 3, 4, 1])                         // redrawing a patch
 })
+/** Counts answers by trying everything, sharing no code with the puzzle maker. */
+function countTango({n, given, answer, signs}) {
+  const g = [], half = n / 2, pair = signs.map(s => s.split('-').map(Number)); let found = 0
+  const ok = c => {
+    const r = Math.floor(c / n), x = c % n, row = g.slice(r * n, c + 1), col = []; for (let y = 0; y <= r; y++) col.push(g[y * n + x])
+    return [row, col].every(l => l.filter(v => v === g[c]).length <= half && !(l.length > 2 && l.at(-1) === l.at(-2) && l.at(-1) === l.at(-3)))
+      && pair.every(([a, b]) => b !== c || (g[a] === g[b]) === (answer[a] === answer[b]))
+  }
+  const go = c => { if (c === n * n) { found++; return } for (const v of [0, 1]) { if (given.includes(c) && +answer[c] !== v) continue; g[c] = v; if (ok(c)) go(c + 1); g.length = c } }
+  go(0); return found
+}
+for (const size of Object.keys(SIZES)) test(`${size} tangos follow the rules and have one answer, found without guessing`, () => {
+  const [list, ms] = timed(40, () => makeTango(size))
+  for (const p of list) {
+    assert.ok(validPuzzle(p))
+    assert.equal(countTango(p), 1)
+    const signs = tangoSigns(p), grid = [...p.answer].map(Number)
+    assert.equal(tangoFaults(p.n, grid, signs).size, 0)
+    assert.deepEqual(deduceTango(p.n, tangoStart(p), signs), grid)
+    grid[0] = 1 - grid[0]; assert.ok(tangoFaults(p.n, grid, signs).has(0))
+  }
+  console.log(`tango ${size}: ${median(list.map(p => p.given.length))} given, most ${Math.max(...list.map(p => p.given.length))}, ${ms}`)
+})
 test('zip line: order, walls, retracing, straight runs and corners', () => {
   const p = {n: 5, nums: [0, 4, 24], walls: ['10-15'], answer: []}, z = new ZipLine(p)
   assert.ok(z.go(3)); assert.deepEqual(z.path, [0, 1, 2, 3])     // a fast swipe fills the gap
@@ -67,7 +90,7 @@ test('hints always lead to the answer', () => {
   assert.deepEqual(z.path, p.answer)
 })
 test('a race has exactly what was asked for, small enough to send', () => {
-  const counts = {zip: 5, patches: 5, anagram: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', nine}))
+  const counts = {zip: 5, patches: 5, tango: 5, anagram: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', nine}))
   for (const k in counts) assert.equal(race.filter(p => p.kind === k).length, 5)
   assert.ok(race.every(validPuzzle))
   const bytes = JSON.stringify(race).length; console.log(`largest race: ${bytes} bytes, ${ms}`); assert.ok(bytes < 20000)

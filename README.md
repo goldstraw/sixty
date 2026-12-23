@@ -2,7 +2,7 @@
 
 A fast word game for 1 to 8 phones, with no game server. A game is four one-minute rounds: a moving gold tile, crumbling letters, power-ups, then a double-points finale. Play free-for-all, in teams, or together against a shared target.
 
-Or race: everyone gets the same Zip, Patches and nine-letter anagram puzzles, as many of each as you like, and the fastest wins.
+Or race: everyone gets the same Zip, Patches, Tango and nine-letter anagram puzzles, as many of each as you like, and the fastest wins.
 
 - **Static site.** GitHub Pages serves this folder as it is. After changing `js/` or `style.css`, run `tools/build.sh` before pushing.
 - **Rules** are in `js/rules.js`: rounds, power-ups, who gets hit, targets.
