@@ -3,7 +3,7 @@
 import {joinRoom, qrcode} from '../vendor/p2p-2.js'
 import {openRelays, RELAYS} from './relay.js'
 
-const APP_ID = 'goldstraw-sixty-word-game-v6'
+const APP_ID = 'goldstraw-sixty-word-game-v7'
 const ALPHABET = 'BCDFGHJKLMNPQRSTVWXYZ23456789' // no vowels or lookalikes
 export const MAX_PLAYERS = 8
 
@@ -54,7 +54,7 @@ export function connect(code, handlers) {
   }
 
   // --- relays
-  const relays = openRelays(`goldstraw-sixty-v6:${code}`, msg => {
+  const relays = openRelays(`goldstraw-sixty-v7:${code}`, msg => {
     if (!live || !msg || typeof msg.f !== 'string' || msg.f === myId) return
     if (msg.k === 'bye') return part(msg.f)
     const known = peers.get(msg.f)?.joined, p = meet(msg.f)

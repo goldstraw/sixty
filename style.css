@@ -26,7 +26,7 @@ body.hurry #drain { background: #ff6b57 }
 
 .screen { min-height: 100dvh; max-width: 520px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px;
   padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)) }
-#home, #lobby { justify-content: center }
+#home, #lobby, #challenge { justify-content: center }
 
 .logo { display: flex; gap: 6px; margin-bottom: 6px }
 .logo span, .cell { display: grid; place-items: center; background: var(--tile); border-radius: 22%; box-shadow: 0 .09em 0 var(--edge), 0 .16em .3em #7a4b0040; font-weight: 800; line-height: 1 }
@@ -153,15 +153,19 @@ button { cursor: pointer; border: 0; background: none }
 .q-ghost b { position: absolute; right: -10px; top: -14px; min-width: 32px; padding: 3px 8px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 18px; text-align: center } .q-ghost.good b { background: var(--good) }
 .q-miss { border: 4px solid var(--hot); animation: shake .26s forwards }
 .q-clue { position: absolute; display: grid; place-items: center; pointer-events: none; z-index: 1 } .q-clue span { display: grid; place-items: center; background: var(--ink); color: #fff; font-weight: 800; font-size: 19px; width: 56%; height: 56%; border-radius: 9px } .q-clue .q-wide { width: 78%; height: 46% } .q-clue .q-tall { width: 46%; height: 78% }
-/* anagram */
+/* tango */
 .tango svg { width: 100%; height: 100%; overflow: visible } .t-cell rect { fill: var(--tile); transition: fill .15s } .t-cell.fixed rect { fill: #dfe6ee }
 .t-sun, .t-moon { transform: scale(0); transition: transform .22s cubic-bezier(.3, 1.9, .5, 1) } .sun .t-sun, .moon .t-moon { transform: scale(1) }
 .t-sun circle { fill: #f59a00 } .t-sun path { stroke: #f59a00; stroke-width: 7; stroke-linecap: round } .t-moon { fill: #3c4fa8 }
 .t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 4.5; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
 .tango.won .t-cell rect { fill: #c9f2df }
-.a-slot { position: absolute; top: 2%; width: 11.11%; aspect-ratio: 1; padding: 0 } .a-slot::before { content: ""; position: absolute; inset: 5%; border-radius: 20%; background: #ffffff70; border: 2px dashed #2f6f96 }
-.a-tile { position: absolute; left: 0; top: 0; width: 33.33%; height: 33.33%; border-radius: 20%; background: var(--tile); font-size: calc(min(92vw, 56dvh, 480px) * .19); font-weight: 800; text-transform: uppercase; line-height: 1; padding: 0; box-shadow: 0 .07em 0 var(--edge), 0 .12em .2em #0003; touch-action: none; transition: transform .26s cubic-bezier(.3, 1.35, .5, 1), background-color .12s, color .12s }
-.a-tile.up { background: var(--ink); color: #fff; box-shadow: none; z-index: 1 } .a-tile.fixed { background: #0a6b8f } .anagram.wrong { animation: shake .35s } .anagram.wrong .up { background: var(--hot) } .anagram.won .up { background: var(--good) }
+/* unzip */
+#strip:empty { display: none } #race:has(#strip > *) .race-title p { min-height: 0 }
+.u-strip { display: flex; justify-content: center; gap: 4px; margin-top: 6px } .u-slot { width: min(36px, 9.4vw); height: 38px; padding: 0; border-radius: 9px; border: 2px dashed #2f6f96; background: #ffffff70; font-size: 22px; font-weight: 800; line-height: 1; text-transform: uppercase; transition: background-color .15s, color .15s }
+.u-slot.full { background: var(--ink); color: #fff; border: 0 } .u-strip.wrong { animation: shake .35s } .u-strip.wrong .u-slot.full { animation: wrong .9s } @keyframes wrong { 0%, 60% { background: var(--hot) } }
+.spelled .u-slot.full { background: var(--tile); color: var(--ink) } .spelled .u-slot.next { box-shadow: 0 0 0 3px #ff5a36 } .spelled .u-slot.done { background: #ff5a36; color: #231b3a }
+.unzip svg { width: 100%; height: 100%; overflow: visible } .unzip.locked .z-line, .unzip.locked .z-head { display: none } .unzip .z-dot text { font-size: 40px } .unzip .z-dot circle { r: 34px } .unzip .z-dot.used circle { fill: #8fa3b5 }
+.unzip.won .z-line { stroke: var(--good) } .unzip.won .z-cell { fill: #c9f2df }
 /* trainer */
 .t-cell, .t-sign { transition: opacity .15s } .t-cell.dim, .t-sign.dim { opacity: .3 } .t-cell.why rect { fill: #ffe58a } .t-cell.ask rect { fill: #fff; stroke: var(--ink); stroke-width: 6 } .right .t-cell.ask rect { fill: #c9f2df; stroke: var(--good) } .right .t-cell:not(.dim):not(.why):not(.ask) rect { fill: #e4f8ee }
 .train-top { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-right: 52px } .train-top .text { padding-left: 0 }
@@ -171,6 +175,7 @@ button { cursor: pointer; border: 0; background: none }
 .skills { width: 100%; display: grid; gap: 6px } .skills > * { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 11px 14px; border-radius: 14px; background: var(--tile); text-align: left; font-variant-numeric: tabular-nums }
 .meter { grid-column: 1 / -1; height: 8px; border-radius: 9px; background: #231b3a22; overflow: hidden } .meter i { display: block; height: 100%; border-radius: 9px; background: #3c4fa8; transition: width .4s } .meter.full i { background: var(--good) }
 #coach { width: 100% } #coach:empty { display: none } .coach { display: grid; justify-items: center; gap: 10px; text-align: center; line-height: 1.35; background: #fff6; border-radius: 18px; padding: 16px } .coach h3 { font-size: 22px; font-weight: 800 } .coach p { text-wrap: balance } .coach .train-board { width: min(70vw, 280px); pointer-events: none } .coach-why { min-height: 5.4em } .coach-nav { display: flex; align-items: center; gap: 14px; font-weight: 600 }
+#challenge-title { font-size: clamp(30px, 9vw, 42px); font-weight: 800; line-height: 1.05; text-align: center; text-wrap: balance } #challenge-about { text-align: center; line-height: 1.35; text-wrap: balance } #challenge-ranks { width: 100%; display: grid; gap: 5px } #challenge-ranks i { transform: none }
 /* podium */
 #podium { padding-bottom: 150px } #race-verdict { font-size: clamp(32px, 10vw, 46px); font-weight: 800; line-height: 1; text-align: center; text-wrap: balance; padding: 0 44px } #race-sub:empty { display: none } #podium-level p { min-height: 1.4em }
 #splits { width: 100%; display: grid; grid-template-columns: 1fr repeat(var(--cols), minmax(52px, auto)); gap: 4px 6px; align-items: center; background: var(--tile); border-radius: 18px; padding: 12px; font-variant-numeric: tabular-nums } #splits > :not(.which) { text-align: center; padding: 5px 6px; border-radius: 8px } #splits b { color: var(--c); overflow: hidden; text-overflow: ellipsis; max-width: 80px } #splits .best { background: var(--good); color: #fff; font-weight: 700 }

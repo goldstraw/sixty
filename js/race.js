@@ -4,22 +4,22 @@ import {KINDS} from './puzzles.js'
 import {zipView} from './views/zip.js'
 import {patchesView} from './views/patches.js'
 import {tangoView} from './views/tango.js'
-import {anagramView} from './views/anagram.js'
+import {unzipView} from './views/unzip.js'
 import {$, el, clock} from './dom.js'
 import {ICONS} from './icons.js'
 import {sfx} from './sound.js'
 
-const VIEWS = {zip: zipView, patches: patchesView, tango: tangoView, anagram: anagramView}
+const VIEWS = {zip: zipView, patches: patchesView, tango: tangoView, unzip: unzipView}
 const COUNTDOWN = [3, 2, 1]
 
 /** race: {puzzles, startsAt, hintMs}. on: {progress(), finish()}. Returns the live state. */
-export function runRace(race, words, on) {
+export function runRace(race, on) {
   const {puzzles, startsAt, hintMs} = race
   const state = {done: puzzles.map(() => false), splits: puzzles.map(() => 0), penalty: 0, time: null, get part() { return views[at]?.part ?? 0 }}
   const stages = puzzles.map(p => el('div', {className: `stage ${p.kind}`, hidden: true})), views = []
   let at = 0, since = startsAt, told = 0, beat = null, stopped = false
   $('stages').replaceChildren(...stages)
-  puzzles.forEach((p, i) => { views[i] = VIEWS[p.kind](p, stages[i], () => solved(i), {words}) })
+  puzzles.forEach((p, i) => { views[i] = VIEWS[p.kind](p, stages[i], () => solved(i), {tell: text => { if (at === i) $('puzzle-about').textContent = text }}) })
   const tabs = puzzles.map((p, i) => el('button', {className: 'tab', innerHTML: ICONS[p.kind], ariaLabel: `Puzzle ${i + 1}, ${KINDS[p.kind].name}`, onclick: () => { if (live() && !state.done[i]) go(i) }}))
   $('tabs').replaceChildren(...tabs)
   $('tabs').classList.toggle('many', tabs.length > 10)
@@ -37,8 +37,8 @@ export function runRace(race, words, on) {
     tabs.forEach((t, k) => { t.classList.toggle('now', k === i); t.classList.toggle('done', state.done[k]) })
     const p = puzzles[i]
     $('puzzle-name').textContent = KINDS[p.kind].name
-    $('puzzle-about').textContent = KINDS[p.kind].about
-    $('mix').hidden = p.kind !== 'anagram'
+    $('puzzle-about').textContent = views[i].about ?? KINDS[p.kind].about
+    $('strip').replaceChildren(...(views[i].strip ? [views[i].strip] : []))
   }
   function solved(i) {
     state.done[i] = true
@@ -84,7 +84,6 @@ export function runRace(race, words, on) {
     paint()
   }
   $('clear').onclick = () => { if (live() && !state.done[at]) views[at].clear() }
-  $('mix').onclick = () => { if (live() && !state.done[at]) views[at].shuffle?.() }
   state.key = e => {
     if (!live() || !views[at].key || state.done[at] || !/^([a-z]|Backspace)$/i.test(e.key)) return
     e.preventDefault()

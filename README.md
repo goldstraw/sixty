@@ -2,12 +2,13 @@
 
 A fast word game for 1 to 8 phones, with no game server. A game is four one-minute rounds: a moving gold tile, crumbling letters, power-ups, then a double-points finale. Play free-for-all, in teams, or together against a shared target.
 
-Or race: everyone gets the same Zip, Patches, Tango and nine-letter anagram puzzles, as many of each as you like, and the fastest wins.
+Or race: everyone gets the same Zip, Patches, Tango and Unzip puzzles, as many of each as you like, and the fastest wins.
 
 - **Static site.** GitHub Pages serves this folder as it is. After changing `js/` or `style.css`, run `tools/build.sh` before pushing.
 - **Rules** are in `js/rules.js`: rounds, power-ups, who gets hit, targets.
 - **Peer-to-peer.** Players meet through public Nostr relays, then switch to a direct WebRTC link ([Trystero](https://github.com/dmotz/trystero)) if the network allows one. If it doesn't, the game carries on over the relays (`js/relay.js`), encrypted with a key made from the room code. That keeps out casual snooping; it isn't strong secrecy.
 - **Boards** hide a familiar 7 or 8 letter word, then the filler letters are nudged until the board is rich enough. Tune with `RICH` in `js/board.js`.
+- **Challenge links** hold the whole round and how everyone did, packed into the address by `js/challenge.js`. Nothing is stored anywhere else.
 - **Tango trainer**: `js/coach.js` names the technique that proves each square, reads solo races for what was missed, and picks what to drill. `js/trainer.js` is the screens. Progress stays on the phone.
 - **Puzzles** are generated in `js/puzzles.js` and played in `js/race.js`. Nearly all have exactly one solution, and any valid solution is accepted.
 - **Levels** are self-chosen handicaps, from Rookie to Genius (`LEVELS` in `js/rules.js`). `test/rules.test.mjs` prints how a rough player model fares with them.

@@ -43,12 +43,15 @@ export function solveZip({n, nums, walls}, limit = 2, budget = 40000) {
 }
 export function makeZip(size, rng = Math.random) {
   const n = SIZES[size]
+  return {kind: 'zip', ...drawZip({n, stops: n, maxStops: n + (size === 'large' ? 7 : 4), maxWalls: size === 'small' ? 2 : n, tries: 12}, rng)}
+}
+/** A Zip that starts with `stops` numbers and gains more, or walls, until it has one answer. */
+export function drawZip({n, stops: first, maxStops, maxWalls, tries}, rng) {
   let best = null
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < tries; attempt++) {
     const answer = fullPath(n, rng), stops = new Set([0, n * n - 1]), walls = new Set()
-    while (stops.size < n) stops.add(1 + int(n * n - 2, rng))
-    const puzzle = () => ({kind: 'zip', n, nums: [...stops].sort((a, b) => a - b).map(i => answer[i]), walls: [...walls], answer})
-    const maxStops = n + (size === 'large' ? 7 : 4), maxWalls = size === 'small' ? 2 : n
+    while (stops.size < first) stops.add(1 + int(n * n - 2, rng))
+    const puzzle = () => ({n, nums: [...stops].sort((a, b) => a - b).map(i => answer[i]), walls: [...walls], answer})
     for (;;) {
       const p = puzzle(), found = solveZip(p)
       if (found?.length === 1) return {...p, unique: true}

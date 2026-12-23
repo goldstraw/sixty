@@ -130,7 +130,8 @@ export function crumble(board, path, common, rng) {
     for (; to >= 0; to--) fresh.push(to * SIZE + c)
   }
   let best = null, score = -1
-  for (let t = 0; t < 12; t++) {
+  // Changing this changes what falls when an old challenge link is replayed.
+  for (let t = 0; t < 12 || (t < 60 && common.solve(best.join('')).size < 12); t++) {
     const next = [...cells]
     for (const i of fresh) next[i] = BAG[Math.floor(rng() * BAG.length)]
     const s = richness(next, common)

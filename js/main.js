@@ -8,6 +8,7 @@ import {KINDS, SIZES, MAX_EACH, makeRace, validPuzzle} from './puzzles.js'
 import {runRace} from './race.js'
 import {$, el, clock} from './dom.js'
 import {openTrainer, stopTrainer, raceReport} from './trainer.js'
+import {pack, unpack, challengeLink, ranked, ghostRun} from './challenge.js'
 import {ICONS} from './icons.js'
 
 // ?secs=15 makes short rounds for testing. Whoever presses Start sets the length for all.
@@ -19,15 +20,15 @@ const icon = (name, cls = '') => el('span', {className: 'icon ' + cls, innerHTML
 const tint = (node, colour) => { node.style.setProperty('--c', `var(--p${colour})`); return node }
 
 // ---- dictionaries ---------------------------------------------------------------
-let words, common, thaw, nine
-const DATA = 'v=5' // change when the word lists change, so phones don't mix old and new
+let words, common, thaw, unzip
+const DATA = 'v=7' // change when the word lists change, so phones don't mix old and new
 const text = async url => {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
   return new Lexicon(await res.text())
 }
-const loadWords = () => Promise.all(['words', 'common', 'thaw', 'nine'].map(f => text(`data/${f}.txt?${DATA}`)))
-  .then(([w, c, t, n]) => { words = w; common = c; thaw = t; nine = n })
+const loadWords = () => Promise.all(['words', 'common', 'thaw', 'unzip'].map(f => text(`data/${f}.txt?${DATA}`)))
+  .then(([w, c, t, u]) => { words = w; common = c; thaw = t; unzip = u })
 let ready = loadWords()
 ready.catch(() => {})
 async function dictionary() {
@@ -48,7 +49,7 @@ const me = {id: myId, name: localStorage.getItem('sixty-name') || '', colour: 0,
 const others = new Map() // id -> same shape, plus away
 let net = null, code = '', round = null, screen = 'home'
 // The lobby's settings are shared. The latest change wins; ties go to the higher id.
-const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, tango: 1, anagram: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
+const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, tango: 1, unzip: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
 let lobby = freshLobby(), alone = false // alone: practising without a room
 const everyone = () => [me, ...others.values()]
 const find = id => (id === myId ? me : others.get(id))
@@ -66,7 +67,7 @@ function show(name) {
   document.body.dataset.screen = name
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== name
   if (name !== 'play') { document.body.classList.remove('hurry'); $('drain').style.transform = '' }
-  if (name === 'home' || name === 'lobby') delete document.documentElement.dataset.twist
+  if (['home', 'lobby', 'challenge'].includes(name)) delete document.documentElement.dataset.twist
   if (name !== 'results' && name !== 'podium') $('confetti').replaceChildren()
   scrollTo(0, 0)
 }
@@ -231,7 +232,7 @@ function goHome() {
   show('home')
 }
 
-const LEVEL_HOMES = {lobby: 'lobby-level', results: 'results-level', podium: 'podium-level'}
+const LEVEL_HOMES = {lobby: 'lobby-level', results: 'results-level', podium: 'podium-level', challenge: 'challenge-level'}
 const hintText = l => (l.hint === null ? 'No hints.' : l.hint ? `Hints add ${l.hint / 1000} seconds to your time.` : 'Free hints, as many as you like.')
 function renderLevels() {
   const home = $(LEVEL_HOMES[screen])
@@ -246,7 +247,7 @@ function renderLevels() {
       b.setAttribute('role', 'radio')
       b.ariaChecked = String(i === me.level)
       return b
-    })), el('p', {textContent: screen === 'podium' || (screen === 'lobby' && lobby.game === 'race') ? hintText(LEVELS[me.level]) : LEVELS[me.level].about}))
+    })), el('p', {textContent: screen === 'podium' || (screen === 'lobby' && lobby.game === 'race') || (screen === 'challenge' && pending.kind === 'race') ? hintText(LEVELS[me.level]) : LEVELS[me.level].about}))
 }
 function setLevel(i) {
   me.level = i
@@ -314,6 +315,7 @@ const cleared = () => groupScore() >= round.target
 
 async function startRound({fresh = false} = {}) {
   if (!(await dictionary())) return
+  dropChallenge()
   const going = !fresh && round && !round.race && !(round.over && lastStep()) && (round.over || screen === 'play')
   const step = going ? round.step + 1 : 0
   const mode = going ? round.mode : net ? lobby.mode : 'together'
@@ -387,6 +389,7 @@ function tick() {
   $('drain').style.transform = `scaleY(${Math.max(0, Math.min(1, ms / round.len))})`
   if (ms >= round.len) return finish()
   if (ms < 0) return
+  haunt(ms)
   const gold = goldAt(round, ms), set = setAt(round, ms), offer = set && !round.claimed.has(set.index) ? set : null
   tiles.forEach((t, i) => {
     t.classList.toggle('gold', i === gold)
@@ -439,6 +442,7 @@ function finish() {
   wrap.className = ''
   sfx.end()
   net?.send(doneMessage(), {sure: true})
+  haunt(Infinity)
   round.solution = common.solve(round.board)
   party = false
   show('results')
@@ -602,7 +606,7 @@ function submit() {
   }
   const ms = elapsed(), gold = used.includes(goldAt(round, ms)), set = setAt(round, ms)
   const x = Math.min(MAX_TIMES, (gold ? 2 : 1) * ((fx.double ?? 0) > Date.now() ? 2 : 1) * (twist().times ?? 1))
-  const f = {w: word, p: used, x}
+  const f = {w: word, p: used, x, t: Math.round(ms)}
   if (round.live !== round.board) f.b = round.live
   me.finds.push(f)
   me.score = scored(me)
@@ -702,8 +706,11 @@ addEventListener('keydown', e => {
 // ---- results --------------------------------------------------------------------
 let party = false
 function renderResults() {
-  const mode = round.mode, final = lastStep(), all = everyone()
+  const mode = round.mode, final = !round.challenge && lastStep(), all = everyone()
   const waiting = all.some(p => !p.done && !p.away)
+  $('steps').hidden = !!round.challenge
+  $('results-share').hidden = !me.count
+  $('results-share').textContent = shareLabel('score')
   $('steps').replaceChildren(...TWISTS.map((t, i) => el('li', {className: i < round.step ? 'past' : i === round.step ? 'now' : '', title: t.name}, icon(t.id))))
   let verdict, sub = '', won = false, standings = []
   if (mode === 'together') {
@@ -758,7 +765,7 @@ function renderResults() {
   $('missed').hidden = !missed.length
   $('missed').replaceChildren(el('h3', {textContent: others.size ? 'Nobody found' : 'You missed'}), el('div', {}, ...missed.map(([w, p], i) => row(w, i, p, round.board, fmt(points(w))))))
   renderLevels()
-  $('again').textContent = final ? 'New game' : `Next: ${TWISTS[round.step + 1].name}`
+  $('again').textContent = final || round.challenge ? 'New game' : `Next: ${TWISTS[round.step + 1].name}`
   if (!waiting && won && !party) { party = true; confetti(final ? 90 : 36); sfx.win() }
 }
 function trail(p, board) {
@@ -787,10 +794,11 @@ const progMessage = () => ({t: 'prog', n: round.n, r: round.r, done: me.run.done
 async function startRace() {
   const button = screen === 'podium' ? $('rerace') : $('start'), label = button.textContent
   if (!(await dictionary()) || button.disabled) return
+  dropChallenge()
   button.disabled = true
   button.textContent = 'Making puzzles…'
   await new Promise(go => setTimeout(go, 40)) // let that show before the work begins
-  const puzzles = makeRace({counts: lobby.counts, size: lobby.size, nine: nine.list})
+  const puzzles = makeRace({counts: lobby.counts, size: lobby.size, unzip: unzip.list})
   button.disabled = false
   button.textContent = label
   if (screen !== 'lobby' && screen !== 'podium') return // someone else started, or we left
@@ -815,13 +823,12 @@ function beginRace(next) {
     else Object.assign(p, blank())
   }
   document.documentElement.dataset.twist = 'race'
-  const count = k => round.puzzles.filter(p => p.kind === k).length
   $('ready').querySelector('.icon').innerHTML = ICONS.zip
-  $('ready').querySelector('p').textContent = Object.entries(KINDS).filter(([k]) => count(k)).map(([k, v]) => `${count(k)} ${v.name}`).join(', ') + '. Same puzzles for everyone.'
+  $('ready').querySelector('p').textContent = `${contents(round.puzzles)}. ${others.size ? 'Same puzzles for everyone.' : ''}`
   $('racers').replaceChildren()
   show('race')
-  me.run = runRace({...round, hintMs: levelOf(me).hint}, words, {
-    progress() { net?.send(progMessage()); renderRacers() },
+  me.run = runRace({...round, hintMs: levelOf(me).hint}, {
+    progress() { net?.send(progMessage()); haunt(elapsed()); renderRacers() },
     finish: endRace
   })
   renderRacers()
@@ -830,9 +837,10 @@ function endRace() {
   round.over = true
   net?.send(progMessage(), {sure: true})
   party = false
+  haunt(Infinity)
   show('podium')
   renderPodium()
-  const report = everyone().length < 2 ? raceReport(me.run.tangos(), focus => trainer('podium', focus)) : null
+  const report = !net || !others.size ? raceReport(me.run.tangos(), focus => trainer('podium', focus)) : null
   $('coach').replaceChildren(...(report ? [report] : []))
 }
 function takeProg(p, m) {
@@ -869,7 +877,7 @@ function renderPodium() {
   const order = [...all].sort((a, b) => (a.run?.time ?? 1e9) - (b.run?.time ?? 1e9) || solvedBy(b) - solvedBy(a))
   // A rival still going can only win if they'd finish inside the best time so far.
   const over = all.every(settled), first = order[0], done = first.run?.time != null, alone = all.length < 2
-  if (over && done && !alone && !round.counted) { round.counted = true; wins.set(first.id, (wins.get(first.id) ?? 0) + 1) }
+  if (over && done && !alone && !round.counted && !round.challenge) { round.counted = true; wins.set(first.id, (wins.get(first.id) ?? 0) + 1) }
   const mine = me.run?.time
   $('race-verdict').textContent = alone ? (mine != null ? clock(mine) : 'Gave up')
     : !over ? (mine != null ? 'You’re done!' : 'Out of this one') : !done ? 'Nobody finished' : first === me ? 'You win the race!' : `${first.name} wins the race`
@@ -890,13 +898,93 @@ function renderPodium() {
   $('splits').replaceChildren(el('span'), ...shown.map(p => tint(el('b', {textContent: p === me ? 'You' : p.name}), p.colour)),
     ...round.puzzles.flatMap((z, i) => {
       const best = Math.min(...shown.map(p => p.run.splits[i]))
-      return [el('span', {className: 'which'}, icon(z.kind), el('span', {textContent: z.kind === 'anagram' && me.run?.done[i] ? z.answer : KINDS[z.kind].name})),
+      return [el('span', {className: 'which'}, icon(z.kind), el('span', {textContent: z.kind === 'unzip' && me.run?.done[i] ? `Unzip: ${z.word}` : KINDS[z.kind].name})),
         ...shown.map(p => el('span', {textContent: clock(p.run.splits[i]), className: shown.length > 1 && p.run.splits[i] === best ? 'best' : ''}))]
     }))
   $('rerace').disabled = !over
+  $('podium-share').hidden = mine == null
+  $('podium-share').textContent = shareLabel('time')
   $('rerace').textContent = over ? 'New race' : 'Still racing…'
   if (!$('podium-level').children.length) renderLevels()
   if (over && done && first === me && !party) { party = true; confetti(70); if (!alone) sfx.win() }
+}
+
+// ---- challenges -----------------------------------------------------------------
+// A round someone sends as a link. Whoever played it before joins in as a ghost, scoring when
+// they really scored, so it plays like any other game against them.
+let pending = null
+const seen = () => { try { return JSON.parse(localStorage.getItem('sixty-played')) ?? [] } catch { return [] } }
+const keyOf = c => pack({...c, players: []}).slice(0, 24)
+const remember = c => localStorage.setItem('sixty-played', JSON.stringify([...new Set([...seen(), keyOf(c)])].slice(-200)))
+const contents = puzzles => Object.entries(KINDS).map(([k, v]) => [puzzles.filter(p => p.kind === k).length, v.name]).filter(([n]) => n).map(([n, name]) => `${n} ${name}`).join(', ')
+const shareLabel = what => (round.challenge ? `Send back your ${what}` : 'Challenge a friend')
+const levelNow = () => asLevel(round.levels?.[myId] ?? me.level)
+function myChallenge() {
+  const race = !!round.race, rest = round.challenge?.players ?? []
+  const mine = race ? {name: me.name, level: levelNow(), penalty: me.run.penalty, splits: me.run.splits, time: me.run.time} : {name: me.name, level: levelNow(), score: me.score, finds: me.finds}
+  const c = race ? {kind: 'race', puzzles: round.puzzles} : {kind: 'words', r: round.r, len: round.len, step: round.step, board: round.board, gold: round.gold, sets: round.sets}
+  return ranked({...c, players: [...ranked({...c, players: rest}).players.slice(0, 4), mine]})
+}
+function showChallenge(c) {
+  leaveRoom()
+  reset()
+  pending = c
+  if (!c) { show('home'); return say('That challenge link is damaged. Ask for a new one.') }
+  const race = c.kind === 'race', best = ranked(c).players, top = best[0], result = p => (race ? clock(p.time) : fmt(p.score))
+  $('challenge-title').textContent = best.length > 1 ? `Beat ${top.name}’s ${result(top)}` : `${top.name} got ${result(top)}. Beat it?`
+  $('challenge-about').textContent = race ? `${contents(c.puzzles)}. You get the same puzzles, and see how ${best.length > 1 ? 'they' : top.name} did as you go.`
+    : `${TWISTS[c.step].name}: ${TWISTS[c.step].about} Same letters, same ${Math.round(c.len / 1000)} seconds.`
+  $('challenge-ranks').replaceChildren(...best.map((p, i) => tint(el('div', {className: 'score'}, el('i'), el('span', {className: 'n', textContent: `${p.name}, ${LEVELS[p.level].name}`}), el('span', {className: 'v', textContent: result(p)})), i)))
+  $('challenge-note').textContent = seen().includes(keyOf(c)) ? 'You’ve played this one before, so this go is just for fun.' : ''
+  $('challenge-name').value = me.name
+  show('challenge')
+  renderLevels()
+}
+async function startChallenge() {
+  const c = pending
+  $('name').value = $('challenge-name').value
+  saveName()
+  if (!(await dictionary())) { $('challenge-note').textContent = 'Couldn’t load the word list. Check your connection and try again.'; return }
+  if (screen !== 'challenge') return
+  reset()
+  remember(c)
+  const levels = {[myId]: me.level}
+  c.players.forEach((q, i) => { const p = player('ghost' + i); p.name = q.name; p.level = levels[p.id] = q.level; p.ghost = q })
+  const shared = {n: 1, levels, challenge: c}
+  if (c.kind === 'race') return beginRace({...shared, r: Math.floor(Math.random() * 1e9), puzzles: c.puzzles, wins: {}, startsAt: Date.now() + RACE_COUNTDOWN})
+  begin({...shared, r: c.r, len: c.len, step: c.step, mode: 'versus', board: c.board, gold: c.gold, sets: c.sets, teams: {}, prior: {}, target: 0, cleared: 0, startsAt: Date.now() + COUNTDOWN_MS})
+  round.sets.forEach((s, i) => { if (!POWERS[s.kind].help) round.claimed.add(i) }) // a ghost can't be attacked
+  for (const p of others.values()) p.ghost = {...p.ghost, finds: checked(spell(p.ghost.finds), p)}
+}
+/** Works out the words from where they were swiped, letting the tiles fall as they did. */
+function spell(finds) {
+  let live = round.board, moves = 0
+  return finds.map(f => {
+    const b = live
+    if (twist().crumble) live = crumble(live, f.p, common, seeded(round.r + ++moves)).board
+    return {...f, w: f.p.map(c => b[c]).join(''), ...(b === round.board ? {} : {b})}
+  })
+}
+/** Moves the ghosts on to where they'd got to after `ms`. */
+function haunt(ms) {
+  if (!round.challenge) return
+  let moved = false
+  for (const p of others.values()) {
+    if (round.race) { p.run = ghostRun(p.ghost, ms); continue }
+    const now = ms === Infinity, found = p.ghost.finds.filter(f => f.t <= ms)
+    if (now) Object.assign(p, {finds: p.ghost.finds, score: p.ghost.score, count: p.ghost.finds.length, done: true})
+    else if (found.length !== p.count) { p.count = found.length; p.score = Math.min(p.ghost.score, Math.round(found.reduce((t, f) => t + value(f, p), 0))); p.bump = moved = true }
+  }
+  if (moved) renderScores()
+}
+/** Back to playing alone, with the same sort of race set up. */
+function dropChallenge() {
+  const c = round?.challenge
+  if (!c) return
+  reset()
+  alone = true
+  if (c.kind === 'race') lobby = {...lobby, game: 'race', counts: Object.fromEntries(Object.keys(KINDS).map(k => [k, Math.min(MAX_EACH, c.puzzles.filter(p => p.kind === k).length)]))}
+  history.replaceState(null, '', location.pathname + location.search)
 }
 
 // ---- buttons --------------------------------------------------------------------
@@ -926,14 +1014,22 @@ function trainer(from, focus) {
 $('home-train').onclick = () => trainer('home')
 $('lobby-train').onclick = () => trainer('lobby')
 $('give-up').onclick = () => { if (me.run && me.run.time === null) { me.run.stop(); me.run.quit = true; endRace() } }
-for (const b of document.querySelectorAll('.change')) b.onclick = () => { show('lobby'); renderRoom() }
-$('invite').onclick = async () => {
-  const url = inviteLink(code)
+for (const b of document.querySelectorAll('.change')) b.onclick = () => { dropChallenge(); show('lobby'); renderRoom() }
+async function share(button, text, url, stuck) {
   try {
-    if (navigator.share) await navigator.share({title: 'Sixty', text: 'Race me at Sixty', url})
-    else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Copied' }
-  } catch (e) { if (e.name !== 'AbortError') say(url) }
+    if (navigator.share) await navigator.share({title: 'Sixty', text, url})
+    else { await navigator.clipboard.writeText(`${text} ${url}`); button.textContent = 'Link copied' }
+  } catch (e) { if (e.name !== 'AbortError') stuck(url) }
 }
+$('invite').onclick = () => share($('invite'), 'Race me at Sixty', inviteLink(code), say)
+for (const id of ['podium-share', 'results-share']) $(id).onclick = () => {
+  const c = myChallenge(), race = c.kind === 'race'
+  remember(c)
+  share($(id), race ? `I did ${c.puzzles.length === 1 ? 'this puzzle' : `these ${c.puzzles.length} puzzles`} in ${clock(me.run.time)}. Beat me:` : `I got ${fmt(me.score)} on this board. Beat me:`,
+    challengeLink(c), url => prompt('Copy this link', url))
+}
+$('challenge-start').onclick = startChallenge
+$('challenge-skip').onclick = goHome
 for (const b of document.querySelectorAll('.leave')) b.onclick = goHome
 function renderMute() {
   $('mute').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="${isMuted() ? 'M17 9.5l5 5m0-5l-5 5' : 'M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11'}"/></svg>`
@@ -951,6 +1047,7 @@ addEventListener('pointerup', () => { if (!lock || lock.released) awake() })
 
 $('name').value = me.name
 function openLink() {
+  if (location.hash.startsWith('#c=')) return showChallenge(unpack(location.hash.slice(3)))
   const value = cleanCode(location.hash.slice(1))
   if (value.length !== 6 || (value === code && net)) return
   if (localStorage.getItem('sixty-name')) { me.name = localStorage.getItem('sixty-name'); return enterRoom(value) }

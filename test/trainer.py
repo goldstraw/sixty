@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         p.wait_for_function("document.querySelector('#train-count').textContent==='Solved'", timeout=4000); shot('coach-done')
     if what == 'report':
         p.click('#solo'); p.click('#games button:text-is("Puzzle race")'); shot('lobby', True); assert p.locator('#lobby-train').is_visible()
-        for k in ('Zip', 'Patches', 'Anagram'): p.click(f'[aria-label="Fewer {k}"]')
+        for k in ('Zip', 'Patches', 'Unzip'): p.click(f'[aria-label="Fewer {k}"]')
         p.click('#start'); p.wait_for_selector('#ready:visible'); p.wait_for_selector('#ready', state='hidden', timeout=9000); STAGE = '.stage:not([hidden])'
         for i in range(40):
             q = p.evaluate(READ, STAGE)

@@ -12,13 +12,19 @@ READ = """async()=>{const z=await import(new URL('js/puzzles.js',location.href))
   return {kind,n,id:nums.join(),path:z.solveZip({n,nums,walls},1,3e6)[0]}}
  if(kind==='patches'){const n=Math.sqrt(s.querySelectorAll('.q-grid i').length);
   const clues=[...s.querySelectorAll('.q-clue')].map(q=>({c:Math.round(parseFloat(q.style.top)/100*n)*n+Math.round(parseFloat(q.style.left)/100*n),a:+q.textContent||0,s:q.firstChild.className.slice(2)}));
-  return {kind,n,id:clues.map(q=>q.c).join(),rects:z.solvePatches({n,clues},1)[0]}}
+  const rects=z.solvePatches({n,clues},1)[0],placed=new Map();
+  // Which can be dragged from the far corner right to the top left of the board, and stop in the right place?
+  const over=rects.map(a=>{const ok=String(z.reach([a[0]+a[2]-1,a[1]+a[3]-1],[0,0],{n,clues},placed))===String(a);placed.set(z.fits(a,{n,clues}),a);return ok});
+  return {kind,n,id:clues.map(q=>q.c).join(),rects,over}}
  if(kind==='tango'){const g=[...s.querySelectorAll('.t-cell')],n=Math.sqrt(g.length),start=g.map(c=>c.classList.contains('sun')?0:c.classList.contains('moon')?1:-1);
   const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),same=m.lastChild.getAttribute('d').includes('H');
    const b=Math.floor(y/100)*n+Math.floor(x/100);return [x%100?b-n:b-1,b,same]});
   return {kind,n,id:start.join(),start,grid:z.deduceTango(n,start,signs)}}
- const l=[...s.querySelectorAll('.a-tile')].map(t=>t.textContent),k=[...l].sort().join('');
- const w=(await(await fetch('data/nine.txt')).text()).split('\\n').find(w=>[...w].sort().join('')===k);const o=[];for(const c of w)o.push(l.findIndex((x,i)=>x===c&&!o.includes(i)));return {kind,id:l.join(''),order:o}}"""
+ const n=+s.querySelector('svg').getAttribute('viewBox').split(' ')[2]/100,at={};
+ s.querySelectorAll('.z-dot').forEach(g=>{const [x,y]=g.getAttribute('transform').match(/[\\d.]+/g).map(Number);at[g.textContent.toLowerCase()]=(y-50)/100*n+(x-50)/100});
+ const walls=[...s.querySelectorAll('.z-wall')].map(l=>{const v=k=>+l.getAttribute(k);const c=Math.floor(v('x1')/100),r=Math.floor(v('y1')/100);return v('x1')===v('x2')?`${r*n+c-1}-${r*n+c}`:`${(r-1)*n+c}-${r*n+c}`});
+ const k=Object.keys(at).sort().join(''),w=(await(await fetch('data/unzip.txt')).text()).split('\\n').find(w=>[...w].sort().join('')===k),taps=[...w].map(l=>at[l]);
+ return {kind,n,id:w,taps,path:z.solveZip({n,nums:taps,walls},1,3e6)[0]}}"""
 with sync_playwright() as pw:
     b = pw.chromium.launch(); errs = []; ps = []; t0 = time.time()
     for i, (w, h) in enumerate([(390, 664), (360, 600)][:1 if solo else 2]):
@@ -44,7 +50,16 @@ with sync_playwright() as pw:
         q = p.evaluate(READ); ids[i].append(q['id']); r = p.locator('#stages').bounding_box(); n = q.get('n', 3)
         pt = lambda c: (r['x'] + (c % n + .5) * r['width'] / n, r['y'] + (c // n + .5) * r['height'] / n)
         shot = lambda tag: i == 0 and p.screenshot(path=f"{out}/race-{q['kind']}-{tag}.png")
-        if q['kind'] == 'zip':
+        if q['kind'] == 'unzip':
+            assert p.locator('.unzip:not([hidden]) .z-dot.next').count() == 0  # nothing gives the first letter away
+            if i == 0:  # the wrong order is refused
+                for c in q['taps'][::-1]: p.mouse.click(*pt(c))
+                p.wait_for_timeout(80); shot('wrong'); assert p.locator('.u-strip.wrong').count() == 1; p.click('#clear')
+            for j, c in enumerate(q['taps']):
+                p.mouse.click(*pt(c))
+                if j == 3: assert p.locator('.u-strip.wrong').count() == 0; shot('letters')
+            p.wait_for_selector('.u-strip.spelled')
+        if q['kind'] in ('zip', 'unzip'):
             p.mouse.move(*pt(q['path'][0])); p.mouse.down()
             for j, c in enumerate(q['path'][1:]):
                 p.mouse.move(*pt(c))
@@ -52,8 +67,7 @@ with sync_playwright() as pw:
             p.mouse.up()
         elif q['kind'] == 'patches':
             for j, (y, x, h, w) in enumerate(q['rects']):
-                # Odd ones are dragged from the far corner right to the top left of the board, which should stop at the patches in the way
-                ends = [(y + h - 1) * n + x + w - 1, 0] if j % 2 else [y * n + x, (y + h - 1) * n + x + w - 1]
+                ends = [(y + h - 1) * n + x + w - 1, 0] if q['over'][j] else [y * n + x, (y + h - 1) * n + x + w - 1]
                 p.mouse.move(*pt(ends[0])); p.mouse.down(); p.mouse.move(*pt(ends[1]), steps=2)
                 if j == len(q['rects']) // 2: p.wait_for_timeout(120); shot('mid')
                 p.mouse.up()
@@ -66,10 +80,6 @@ with sync_playwright() as pw:
             for j, c in enumerate(todo):
                 for _ in range(q['grid'][c] + 1): p.mouse.click(*pt(c))
                 if j == len(todo) // 2: p.wait_for_timeout(300); shot('mid')
-        else:
-            for j, t in enumerate(q['order']):
-                p.evaluate("t=>document.querySelector('.stage:not([hidden])').querySelectorAll('.a-tile')[t].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))", t)
-                if j == 4: p.wait_for_timeout(350); shot('mid')
         p.wait_for_selector('.stage.won:visible', timeout=3000); p.wait_for_timeout(250); shot('won')
     if not solo:  # Bo asks for a hint, so should pay for it
         ps[1].click('#hint'); ps[1].wait_for_timeout(100)

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango} from '../js/puzzles.js'
-const nine = readFileSync(new URL('../data/nine.txt', import.meta.url), 'utf8').split('\n')
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, UNZIP_LETTERS} from '../js/puzzles.js'
+const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8').split('\n'), unzip = read('unzip')
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
 
@@ -76,6 +76,18 @@ for (const size of Object.keys(SIZES)) test(`${size} tangos follow the rules and
   }
   console.log(`tango ${size}: ${median(list.map(p => p.given.length))} given, most ${Math.max(...list.map(p => p.given.length))}, ${ms}`)
 })
+for (const size of Object.keys(SIZES)) test(`${size} unzips have one word and one line`, () => {
+  const [list, ms] = timed(40, () => makeUnzip(size, unzip))
+  for (const p of list) { assert.ok(validPuzzle(p)); assert.equal(p.word.length, UNZIP_LETTERS[size]); assert.deepEqual(solveZip(p, 1, 3e6)[0].length, p.n ** 2) }
+  const one = list.filter(p => p.unique).length
+  console.log(`unzip ${size}: ${one}/40 unique, ${median(list.map(p => p.walls.length))} walls, ${ms}, such as ${list.slice(0, 5).map(p => p.word)}`)
+  assert.ok(one >= 34)
+})
+test('unzip words have no repeated letters and no other anagram', () => {
+  const key = w => [...w].sort().join(''), uses = new Map()
+  for (const w of read('words')) uses.set(key(w), (uses.get(key(w)) ?? 0) + 1)
+  for (const w of unzip) { assert.equal(new Set(w).size, w.length); assert.equal(uses.get(key(w)), 1) }
+})
 test('zip line: order, walls, retracing, straight runs and corners', () => {
   const p = {n: 5, nums: [0, 4, 24], walls: ['10-15'], answer: []}, z = new ZipLine(p)
   assert.ok(z.go(3)); assert.deepEqual(z.path, [0, 1, 2, 3])     // a fast swipe fills the gap
@@ -90,7 +102,7 @@ test('hints always lead to the answer', () => {
   assert.deepEqual(z.path, p.answer)
 })
 test('a race has exactly what was asked for, small enough to send', () => {
-  const counts = {zip: 5, patches: 5, tango: 5, anagram: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', nine}))
+  const counts = {zip: 5, patches: 5, tango: 5, unzip: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', unzip}))
   for (const k in counts) assert.equal(race.filter(p => p.kind === k).length, 5)
   assert.ok(race.every(validPuzzle))
   const bytes = JSON.stringify(race).length; console.log(`largest race: ${bytes} bytes, ${ms}`); assert.ok(bytes < 20000)
