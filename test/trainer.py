@@ -30,10 +30,10 @@ with sync_playwright() as pw:
             turn = int(t.split()[0]); q = p.evaluate(READ, BOARD); hunt = 'prove' in p.inner_text('#train-body h2')
             if (hunt, 'x') not in seen: seen.add((hunt, 'x')); shot('hunt' if hunt else 'line')
             if turn in (3, 8) and q['none'] and turn not in seen:  # a guess should be refused and explained
-                seen.add(turn); put(BOARD, q['n'], q['none'][0], 0); big('Next').wait_for(timeout=3000); wrong += 1
+                seen.add(turn); put(BOARD, q['n'], q['none'][0], 0); big('Next').wait_for(timeout=5000); wrong += 1
                 assert 'guess' in p.inner_text('.train-say'), p.inner_text('.train-say'); shot('guess'); big('Next').click(); continue
             if turn == 6 and 6 not in seen:  # the wrong symbol, even a moon where the first tap makes the right sun
-                seen.add(6); s = q['steps'][0]; put(BOARD, q['n'], s['c'], 1 - s['v']); big('Next').wait_for(timeout=3000); wrong += 1; assert 'Not quite' in p.inner_text('.train-say'); big('Next').click(); continue
+                seen.add(6); s = q['steps'][0]; put(BOARD, q['n'], s['c'], 1 - s['v']); big('Next').wait_for(timeout=5000); wrong += 1; assert 'Not quite' in p.inner_text('.train-say'); big('Next').click(); continue
             if turn == 5: seen.add(turn); p.click('text=Show me'); wrong += 1; shot('shown'); big('Next').click(); continue
             s = q['steps'][0]; put(BOARD, q['n'], s['c'], s['v'])
             if turn == 1: p.wait_for_timeout(120); shot('right')
@@ -45,9 +45,13 @@ with sync_playwright() as pw:
     if what == 'coach':
         p.click('#home-train'); big('Play with a coach').click(); q = p.evaluate(READ, BOARD)
         s = q['steps'][0]; put(BOARD, 6, s['c'], 1 - s['v'])  # wrong on purpose
-        p.wait_for_function("/So (this|both)|every blank/.test(document.querySelector('.train-say').textContent)", timeout=3000); shot('coach-wrong')
+        p.wait_for_function("/So (this|both)|every blank/.test(document.querySelector('.train-say').textContent)", timeout=6000); shot('coach-wrong')
         assert p.evaluate(READ, BOARD)['blank'] == q['blank']
-        put(BOARD, 6, s['c'], s['v']); p.wait_for_function("document.querySelector('.train-say').textContent.startsWith('Look for')", timeout=9000); p.wait_for_timeout(6500); shot('coach-line')
+        # Tap first, look, then tap again: nothing should react in between.
+        q = p.evaluate(READ.replace("g.some(has('dim'))", 'false'), BOARD); moon = next((x for x in q['steps'] if x['v'] == 1), None)
+        if moon:
+            was = p.inner_text('.train-say'); put(BOARD, 6, moon['c'], 0); p.wait_for_timeout(2200); assert p.inner_text('.train-say') == was; put(BOARD, 6, moon['c'], 0); p.wait_for_timeout(4400); assert 'fixed' in p.locator(BOARD + ' .t-cell').nth(moon['c']).get_attribute('class')
+        p.wait_for_function("document.querySelector('.train-say').textContent.startsWith('Look for')", timeout=12000); p.wait_for_timeout(6500); shot('coach-line')
         p.wait_for_timeout(7000); assert p.locator(BOARD + ' .ask').count() == 1; shot('coach-shown')
         for _ in range(40):
             q = p.evaluate(READ.replace("g.some(has('dim'))", 'false'), BOARD)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeTango, tangoSigns, tangoStart} from '../js/puzzles.js'
-import {SKILLS, ORDER, proofs, easiest, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
+import {SKILLS, ORDER, proofs, easiest, best, opens, review, fresh, restore, record, missed, strength, grade, unlocked, pickSkill, position, practicePuzzle} from '../js/coach.js'
 
 const row = (text, signs = []) => { const grid = Array(36).fill(-1); [...text].forEach((ch, i) => { grid[i] = {S: 0, M: 1, _: -1}[ch] }); return proofs(6, grid, signs) }
 const says = (text, c, signs) => { const f = row(text, signs).get(c); return f && [f.skill, 'SM'[f.v]] }
@@ -67,6 +67,33 @@ test('getting stuck, mistakes, guesses and hints are spotted and blamed on the r
     const step = easiest(found)
     r = review(p, [{at: 0, shown: true}, {at: 9000, c: step.c, v: step.v, hint: true}]); assert.equal(r.moments[0].kind, 'hint'); assert.equal(r.moments[0].ms, 9000)
   }
+})
+test('tapping first and deciding after is not a mistake', () => {
+  for (let k = 0; k < 20; k++) {
+    const p = makeTango('medium'), signs = tangoSigns(p), grid = tangoStart(p), log = [{at: 0, shown: true}]
+    let at = 0
+    while (grid.includes(-1)) { // tap everything provable as a sun, then come back and fix the moons
+      const steps = [...proofs(6, grid, signs).values()]
+      for (const s of steps) log.push({at: at += 250, c: s.c, v: 0})
+      at += 1200
+      for (const s of steps) { if (s.v) log.push({at: at += 150, c: s.c, v: 1}); grid[s.c] = s.v }
+    }
+    assert.deepEqual(review(p, log).moments, [])
+  }
+})
+test('hints point at what opens the board up', () => {
+  let easy = 0, good = 0, count = 0, slowest = 0
+  for (let k = 0; k < 60; k++) {
+    const p = makeTango('medium'), signs = tangoSigns(p), grid = tangoStart(p)
+    while (grid.filter(v => v < 0).length > 8) {
+      const found = proofs(6, grid, signs), t = performance.now(), b = best(6, grid, signs, found); slowest = Math.max(slowest, performance.now() - t)
+      assert.equal(b.v, +p.answer[b.c]); assert.ok(b.opens >= 0)
+      const e = easiest(found); easy += opens(6, grid, signs, found, [...found.values()].filter(s => s.skill === e.skill && s.line === e.line && s.v === e.v)); good += b.opens; count++
+      grid[e.c] = e.v
+    }
+  }
+  console.log(`squares opened up: ${(good / count).toFixed(1)} by the hint, ${(easy / count).toFixed(1)} by the easiest square; slowest ${slowest.toFixed(0)}ms`)
+  assert.ok(good > easy * 1.2)
 })
 test('time on other puzzles is not counted', () => {
   const p = makeTango('medium'), log = played(p, 1500).map((e, i) => (i > 4 ? {...e, at: e.at + 60000} : e)), cut = log[4].at

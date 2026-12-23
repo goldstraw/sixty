@@ -23,8 +23,8 @@ export function tangoFaults(n, grid, signs) {
   return bad
 }
 /** Fills in what follows from looking at one row or column at a time, never guessing. If that
-    fills the board, there is only one answer. With `once`, stops at the first line that helps. */
-export function deduceTango(n, start, signs, once = false) {
+    fills the board, there is only one answer. */
+export function deduceTango(n, start, signs) {
   const grid = [...start], all = fillings(n), lines = linesOf(n).map(line => ({line,
     ways: all.filter(v => signs.every(([a, b, same]) => { const i = line.indexOf(a), j = line.indexOf(b); return i < 0 || j < 0 || (v[i] === v[j]) === same }))}))
   for (let more = true; more;) {
@@ -34,7 +34,6 @@ export function deduceTango(n, start, signs, once = false) {
       const left = ways.filter(v => line.every((c, i) => grid[c] < 0 || grid[c] === v[i]))
       if (!left.length) return grid
       line.forEach((c, i) => { if (grid[c] < 0 && left.every(v => v[i] === left[0][i])) { grid[c] = left[0][i]; more = true } })
-      if (more && once) return grid
     }
   }
   return grid

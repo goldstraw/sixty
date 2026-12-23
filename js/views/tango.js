@@ -1,4 +1,5 @@
-import {tangoSigns, tangoStart, tangoFaults, deduceTango} from '../puzzles/tango.js'
+import {tangoSigns, tangoStart, tangoFaults} from '../puzzles/tango.js'
+import {best} from '../coach.js'
 import {tangoBoard} from './tango-board.js'
 import {drag} from '../dom.js'
 import {sfx} from '../sound.js'
@@ -14,7 +15,7 @@ export function tangoView(p, stage, done) {
     const bad = tangoFaults(n, grid, signs), show = () => cells.forEach((g, c) => g.classList.toggle('bad', bad.has(c)))
     clearTimeout(warn)
     cells.forEach((g, c) => { if (!bad.has(c)) g.classList.remove('bad') })
-    if (bad.size) warn = setTimeout(show, 600) // time to tap again for a moon before anything is called wrong
+    if (bad.size) warn = setTimeout(show, 1500) // time to tap, look, and tap again before anything is called wrong
     else if (!grid.includes(-1) && !won) { won = true; done() }
   }
   const set = (c, v) => { grid[c] = v; note({c, v}); sfx.step(v < 0 ? 1 : v ? 4 : 8); render() }
@@ -45,10 +46,10 @@ export function tangoView(p, stage, done) {
   render()
   return {
     get part() { return (grid.filter(v => v >= 0).length - p.given.length) / (n * n - p.given.length) },
-    hint() { // put a mistake right, or else fill in the next square that can be worked out
-      const wrong = grid.findIndex((v, c) => v >= 0 && v !== +p.answer[c]), next = deduceTango(n, grid, signs, true)
-      const c = wrong >= 0 ? wrong : grid.findIndex((v, i) => v < 0 && next[i] >= 0)
-      if (c < 0) return
+    hint() { // put a mistake right, or else fill in the square that opens up the most
+      const wrong = grid.findIndex((v, c) => v >= 0 && v !== +p.answer[c])
+      const c = wrong >= 0 ? wrong : best(n, grid, signs)?.c
+      if (c === undefined) return
       grid[c] = +p.answer[c]
       note({c, v: grid[c], hint: true})
       fixed.add(c)

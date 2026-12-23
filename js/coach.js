@@ -80,42 +80,73 @@ export function proofs(n, grid, signs) {
 }
 /** The easiest thing to do next, or undefined. */
 export const easiest = found => [...found.values()].sort((a, b) => RANK[a.skill] - RANK[b.skill])[0]
+/** How many more squares follow from filling in `group`: only ones it made possible, and only
+    what the four basic techniques can see. */
+export function opens(n, grid, signs, found, group) {
+  const next = [...grid]
+  let more = group, count = -group.length
+  while (more.length) {
+    for (const s of more) next[s.c] = s.v
+    count += more.length
+    more = [...proofs(n, next, signs).values()].filter(s => RANK[s.skill] < 4 && !found.has(s.c))
+  }
+  return count
+}
+/** The step most worth pointing out: the most squares for the thought it takes. One that breaks
+    the board open beats an easier one that goes nowhere. */
+export function best(n, grid, signs, found = proofs(n, grid, signs)) {
+  const groups = new Map()
+  for (const s of found.values()) groups.set(keyOf(s), [...(groups.get(keyOf(s)) ?? []), s])
+  let top, most = 0
+  for (const group of groups.values()) {
+    const more = opens(n, grid, signs, found, group), worth = (group.length + more) / SKILLS[group[0].skill].par
+    if (worth > most) { most = worth; top = {...group[0], opens: more} }
+  }
+  return top
+}
+const keyOf = s => `${s.skill} ${s.line[0]} ${s.line[1]} ${s.v}`
 
 // ---- reading a finished game ------------------------------------------------------
+const SETTLED = 8000
 const middle = a => (a.length ? a.toSorted((x, y) => x - y)[a.length >> 1] : 0)
 /** log: {at, shown} when the puzzle comes and goes, {at, c, v, hint?} for a square, {at, clear}.
     Returns the moments that cost time, dearest first, each with the proof that was on offer. */
 export function review(p, log) {
   const n = p.n, signs = tangoSigns(p), answer = [...p.answer].map(Number), grid = tangoStart(p), fixed = new Set(p.given)
   let since = null, spent = 0 // counts only time with this puzzle on screen
-  const moves = []
+  const raw = []
   for (const e of log) {
     if (since !== null) spent += e.at - since
     since = e.shown === false ? null : e.shown || since !== null ? e.at : null
     if (e.shown !== undefined) continue
-    const was = moves.at(-1)
-    // Tapping through a sun to get to a moon is one move, not two.
-    if (!e.clear && !e.hint && was && !was.clear && !was.hint && was.c === e.c && spent - was.end < 700) { was.v = e.v; was.end = spent } else moves.push({...e, start: spent, end: spent})
+    raw.push({...e, time: spent})
   }
+  // Some people tap first and decide after, as the second tap is free. So a square only counts
+  // as played once it has been left alone for a while.
+  const moves = raw.filter((e, i) => {
+    if (e.clear || e.hint) return true
+    const next = raw.slice(i + 1).find(x => x.clear || x.c === e.c)
+    return !next || next.clear || next.hint || next.time - e.time >= SETTLED
+  })
   const plays = [], moments = []
   let free = 0, open = new Map() // open: wrong squares still on the board
   for (const m of moves) {
-    const think = m.start - free
-    free = m.end
+    const think = m.time - free
+    free = m.time
     if (m.clear) { grid.forEach((_, c) => { if (!fixed.has(c)) grid[c] = -1 }); open.clear(); continue }
     const before = grid.map((v, c) => (v === answer[c] ? v : -1)), found = proofs(n, before, signs), step = found.get(m.c), next = easiest(found)
-    if (open.has(m.c) && m.v !== 1 - answer[m.c]) { open.get(m.c).ms += Math.min(60000, m.start - open.get(m.c).at); open.delete(m.c) }
+    if (open.has(m.c) && m.v !== 1 - answer[m.c]) { open.get(m.c).ms += Math.min(60000, m.time - open.get(m.c).at); open.delete(m.c) }
     const changed = grid[m.c] !== m.v
     grid[m.c] = m.v
     if (m.hint) fixed.add(m.c)
     if (m.v < 0 || !changed) continue
-    const note = (kind, show, ms) => { if (show) { const x = {kind, ms, at: m.end, n, signs, grid: before, step: show, c: m.c, v: m.v}; moments.push(x); return x } }
+    const note = (kind, show, ms) => { if (show) { const x = {kind, ms, at: m.time, n, signs, grid: before, step: show, c: m.c, v: m.v}; moments.push(x); return x } }
     if (m.hint) note('hint', before[m.c] < 0 && step ? step : next, think)
     else if (m.v !== answer[m.c]) { const x = note(step ? 'wrong' : 'guess', step ?? next, 0); if (x) open.set(m.c, x) }
     else if (before[m.c] < 0) {
       plays.push({skill: step?.skill, think})
       if (!step) note('lucky', next, 2000)
-      else moments.push({kind: 'slow', ms: think, think, at: m.end, n, signs, grid: before, step: next, c: m.c, v: m.v})
+      else moments.push({kind: 'slow', ms: think, think, at: m.time, n, signs, grid: before, step: next, c: m.c, v: m.v})
     }
   }
   for (const x of open.values()) x.ms += Math.min(60000, spent - x.at)

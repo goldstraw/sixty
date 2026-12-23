@@ -1,6 +1,6 @@
 // The Tango trainer: quick drills that adapt to you, a puzzle with a coach watching, and the
 // report after a solo race. What to practise is decided in coach.js.
-import {SKILLS, ORDER, proofs, easiest, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle} from './coach.js'
+import {SKILLS, ORDER, proofs, best, review, caption, restore, strength, grade, record, missed, parFor, pickSkill, position, practicePuzzle} from './coach.js'
 import {tangoSigns, tangoStart} from './puzzles/tango.js'
 import {tangoBoard} from './views/tango-board.js'
 import {$, el, clock} from './dom.js'
@@ -36,33 +36,30 @@ function menu() {
     el('p', {className: 'train-lede', textContent: games.length ? `Medium Tango alone: best ${clock(Math.min(...games))}, ${games.length > 1 ? `last ${Math.min(5, games.length)} average ${clock(mean(games.slice(-5)))}` : 'one played'}.` : 'Tap a pattern to work on that one. Solo races also feed in here.'}))
 }
 
-/** A board that takes taps the way the race does: once for a sun, twice for a moon. A sun
-    is judged only once it's clear no second tap is coming, so going for a moon never scores as
-    a sun. `judge` gets the moment of the tap, so that pause isn't counted against you. */
-function playBoard(n, signs, grid, judge) {
-  const board = tangoBoard(n, signs), start = [...grid], box = el('div', {className: 'train-board tango'}, board.svg)
-  let wait = null, live = true
+/** A board that takes taps the way the race does: once for a sun, twice for a moon. Nothing is
+    judged on the tap itself, because plenty of people tap first and decide after. `settle` gets
+    the untested squares, as cell -> {v, at}, once there's been no tap for `patience(...)` ms. */
+function playBoard(n, signs, grid, {allow = () => true, tapped = () => {}, patience, settle}) {
+  const board = tangoBoard(n, signs), start = [...grid], box = el('div', {className: 'train-board tango'}, board.svg), pending = new Map()
+  let id = null, live = true
   const paint = () => board.paint(grid, c => start[c] >= 0)
+  const check = () => { clearTimeout(id); if (live && pending.size) settle(pending) }
   box.onpointerdown = e => {
     if (!live) return
     e.preventDefault()
     const r = box.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * n), y = Math.floor((e.clientY - r.top) / r.height * n), c = y * n + x
     if (x < 0 || y < 0 || x >= n || y >= n) return
-    if (start[c] >= 0) return sfx.bump()
-    if (wait && wait.c !== c) { const w = wait; settle(); if (!live) return }
-    clearTimeout(wait?.id)
-    wait = null
+    if (start[c] >= 0 || !allow(c)) return sfx.bump()
     grid[c] = grid[c] === 1 ? -1 : grid[c] + 1
+    if (grid[c] < 0) pending.delete(c); else pending.set(c, {v: grid[c], at: performance.now()})
     sfx.step(grid[c] < 0 ? 1 : grid[c] ? 4 : 8)
     paint()
-    if (grid[c] < 0) return
-    if (grid[c] === 1) return judge(c, 1, performance.now())
-    wait = {c, at: performance.now(), id: setTimeout(settle, 380)}
-    timers.push(wait.id)
+    clearTimeout(id)
+    tapped(pending)
+    if (pending.size) timers.push(id = setTimeout(check, patience(pending, grid[c])))
   }
-  const settle = () => { const w = wait; clearTimeout(w.id); wait = null; if (live && grid[w.c] >= 0) judge(w.c, grid[w.c], w.at) }
   paint()
-  return {box, board, paint, lock(c) { start[c] = grid[c]; paint() }, clear(c) { grid[c] = -1; paint() }, stop() { live = false }}
+  return {box, board, paint, check, pending, lock(c) { start[c] = grid[c]; pending.delete(c); paint() }, clear(c) { grid[c] = -1; pending.delete(c); paint() }, stop() { live = false; clearTimeout(id) }}
 }
 const showStep = (b, step, grid) => { grid[step.c] = step.v; b.paint(); b.board.light(step.line, step.from, step.c) }
 
@@ -82,7 +79,7 @@ function session(focus) {
     store.skills[skill].seen = true
     save(store)
     $('train-count').textContent = 'New pattern'
-    const grid = [...item.grid], b = playBoard(item.n, item.signs, grid, () => {})
+    const grid = [...item.grid], b = playBoard(item.n, item.signs, grid, {})
     b.stop()
     showStep(b, item.step, grid)
     body(el('h2', {textContent: SKILLS[skill].name}), el('p', {className: 'train-ask', textContent: SKILLS[skill].tip}), b.box,
@@ -103,25 +100,26 @@ function session(focus) {
       say.textContent = `${text} ${show.why}`
       go.replaceChildren(big('Next', next))
     }
-    const judge = (c, v, at) => {
-      const proof = found.get(c)
-      if (over) return
-      if (!hunt && !step.line.includes(c)) { b.clear(c); say.textContent = 'Stay in the bright line.'; return }
-      if (proof?.v === v) {
-        const ms = at - t0, slow = ms > par * 2.5
-        end(proof.skill, true, ms)
-        b.board.light(proof.line, proof.from, c)
-        b.box.classList.add('right')
-        sfx.place()
-        say.textContent = slow ? `${secs(ms)}. ${proof.why}` : `${secs(ms)} ${ms <= par ? 'Fast!' : 'Good.'}`
-        if (slow) go.replaceChildren(big('Next', next)); else later(next, 700)
-        return
-      }
-      fail(proof ? 'Not quite.' : 'Nothing proves that square yet, so it’s a guess.', proof ?? step)
+    const right = ([c, {v}]) => found.get(c)?.v === v
+    const settle = pending => {
+      const all = [...pending], wrong = all.find(x => !right(x))
+      if (wrong) { const proof = found.get(wrong[0]); return fail(proof ? 'Not quite.' : 'Nothing proves that square yet, so it’s a guess.', proof ?? step) }
+      const [c, {at}] = all.at(-1), proof = found.get(c), ms = at - t0, slow = ms > par * 2.5
+      end(proof.skill, true, ms)
+      b.board.light(proof.line, proof.from, c)
+      b.box.classList.add('right')
+      sfx.place()
+      say.textContent = slow ? `${secs(ms)}. ${proof.why}` : `${secs(ms)} ${ms <= par ? 'Fast!' : 'Good.'}`
+      if (slow) go.replaceChildren(big('Next', next)); else { go.replaceChildren(); later(next, 700) }
     }
-    const b = playBoard(item.n, item.signs, grid, judge)
+    const button = el('button', {className: 'small', onclick: () => { if (!over) b.pending.size ? b.check() : fail('', step) }})
+    const label = () => { button.textContent = b.pending.size ? 'Check' : 'Show me' }
+    // A second tap gives a moon, so that's an answer. One tap might still be thinking.
+    const b = playBoard(item.n, item.signs, grid, {settle, tapped: () => label(), allow: c => hunt || step.line.includes(c),
+      patience: (pending, v) => ([...pending].every(right) ? (v ? 0 : 1200) : v ? 1200 : 2500)})
+    label()
     if (!hunt) b.board.light(step.line)
-    go.append(el('button', {className: 'small', textContent: 'Show me', onclick: () => { if (!over) fail('', step) }}))
+    go.append(button)
     body(el('h2', {textContent: hunt ? 'Find one you can prove' : 'Fill the bright line'}), el('p', {className: 'train-ask', textContent: 'One square is enough. No guessing.'}), b.box, say, go)
     later(() => { if (!over) say.textContent = `Look for ${SKILLS[skill].look}.` }, Math.max(6000, par * 2))
     if (hunt) later(() => { if (!over) b.board.light(step.line) }, Math.max(11000, par * 3))
@@ -146,34 +144,47 @@ function coached() {
   const p = practicePuzzle(store), signs = tangoSigns(p), grid = tangoStart(p), t0 = performance.now(), needed = []
   const say = el('p', {className: 'train-say', textContent: 'After each square, check its row and column first. That’s where the next one usually is.'})
   $('train-count').textContent = 'With a coach'
-  let found = proofs(p.n, grid, signs), nudged = false
+  const sure = [...grid], answer = [...p.answer].map(Number) // sure: only squares that have been checked
+  let found = proofs(p.n, sure, signs), nudged = false
   const help = skill => { if (!nudged) { nudged = true; needed.push(skill); missed(store, skill); save(store) } }
-  const watch = () => { // the longer you're stuck, the more it tells you
+  const watch = () => { // the longer you go without a tap, the more it tells you
     hush()
-    const step = easiest(found)
+    b.board.light()
     nudged = false
-    later(() => { help(step.skill); say.textContent = `Look for ${SKILLS[step.skill].look}.` }, 7000)
-    later(() => b.board.light(step.line, step.from), 13000)
-    later(() => { b.board.light(step.line, step.from, step.c); say.textContent = step.why }, 20000)
+    let step
+    later(() => {
+      step = best(p.n, sure, signs, new Map([...found].filter(([c]) => grid[c] < 0)))
+      if (!step) return
+      help(step.skill)
+      say.textContent = `Look for ${SKILLS[step.skill].look}.${step.opens > 1 ? ` It opens up ${step.opens} more squares.` : ''}`
+    }, 7000)
+    later(() => { if (step) b.board.light(step.line, step.from) }, 13000)
+    later(() => { if (step) { b.board.light(step.line, step.from, step.c); say.textContent = step.why } }, 20000)
   }
-  const judge = (c, v) => {
-    const proof = found.get(c)
-    if (proof?.v === v) {
-      b.lock(c)
-      b.board.light()
-      sfx.place()
-      found = proofs(p.n, grid, signs)
-      if (!grid.includes(-1)) { b.stop(); b.box.classList.add('right'); hush(); later(done, 900); return }
-      say.textContent = `${SKILLS[proof.skill].name}.`
-      watch()
-      return
+  const settle = pending => {
+    let last = null
+    for (let more = true; more;) { // one square can prove the next, so keep going round
+      more = false
+      for (const [c, {v}] of [...pending]) if (found.get(c)?.v === v) {
+        last = found.get(c)
+        sure[c] = v
+        b.lock(c)
+        found = proofs(p.n, sure, signs)
+        more = true
+      }
     }
+    if (last) sfx.place()
+    if (!sure.includes(-1)) { b.stop(); b.box.classList.add('right'); hush(); return later(done, 900) }
+    watch()
+    if (!pending.size) { say.textContent = `${SKILLS[last.skill].name}.`; return }
+    // Point out one problem and leave the rest alone.
+    const [c] = [...pending.keys()].sort((a, b) => found.has(b) - found.has(a)), proof = found.get(c)
     b.clear(c)
     sfx.bad()
     if (proof) { help(proof.skill); b.board.light(proof.line, proof.from, c); say.textContent = proof.why }
     else say.textContent = 'Nothing proves that square yet. Leave it and find one you’re sure of.'
   }
-  const b = playBoard(p.n, signs, grid, judge)
+  const b = playBoard(p.n, signs, grid, {settle, tapped: watch, patience: () => (grid.every((v, c) => v === answer[c]) ? 500 : 4000)})
   const done = () => {
     const kinds = [...new Set(needed)]
     sfx.win()
