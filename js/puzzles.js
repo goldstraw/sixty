@@ -13,7 +13,7 @@ export const KINDS = {
   zip: {name: 'Zip', about: 'Draw one line through every square, passing the numbers in order.'},
   patches: {name: 'Patches', about: 'Drag a rectangle over each clue, matching its shape and size. A ? can be any size.'},
   tango: {name: 'Tango', about: 'Tap for a sun, twice for a moon. Equal numbers in every row and column, never three together. = same, × different.'},
-  unzip: {name: 'Unzip', about: 'Tap the letters in order to spell a word.', then: 'Now draw it in order, filling every square.'}
+  unzip: {name: 'Unzip', about: 'Fill every square with one line that spells a word.'}
 }
 export const MAX_EACH = 5
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, UNZIP_LETTERS} from '../js/puzzles.js'
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, UnzipLine, UNZIP_LETTERS} from '../js/puzzles.js'
 const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8').split('\n'), unzip = read('unzip')
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
@@ -82,6 +82,19 @@ for (const size of Object.keys(SIZES)) test(`${size} unzips have one word and on
   const one = list.filter(p => p.unique).length
   console.log(`unzip ${size}: ${one}/40 unique, ${median(list.map(p => p.walls.length))} walls, ${ms}, such as ${list.slice(0, 5).map(p => p.word)}`)
   assert.ok(one >= 34)
+})
+test('unzip line: starts anywhere, takes letters in any order, only counts when full and spelled', () => {
+  for (let k = 0; k < 40; k++) {
+    const p = makeUnzip('medium', unzip), z = new UnzipLine(p), [first, ...rest] = p.answer
+    assert.equal(z.go(first), false); assert.equal(z.start(p.answer.find(c => !p.nums.includes(c))), false)
+    assert.ok(z.start(first)); assert.equal(z.next, -1)
+    for (const c of rest) { assert.ok(!z.solved); assert.ok(z.go(c)) }
+    assert.ok(z.solved); assert.equal(z.spelled, p.word)
+    z.path = [...p.answer].reverse(); assert.ok(z.solved) // same line drawn from the other end
+    const order = z.order; z.order = new Map(p.nums.map((c, i) => [c, (i + 3) % p.nums.length])); assert.ok(z.full && !z.solved); z.order = order // a full board that spells nonsense
+    const far = p.nums.filter(c => c !== first); z.path = [first]; const other = far.find(c => !z.can(c)); assert.ok(z.start(other)); z.path = [first, rest[0]]; assert.equal(z.start(other), false)
+    const h = new UnzipLine(p); for (let i = 0; i < 40 && !h.solved; i++) h.hint(); assert.ok(h.solved)
+  }
 })
 test('unzip words have no repeated letters and no other anagram', () => {
   const key = w => [...w].sort().join(''), uses = new Map()

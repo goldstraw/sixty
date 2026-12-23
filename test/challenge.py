@@ -27,7 +27,6 @@ with sync_playwright() as pw:
                 for c in range(n * n):
                     for _ in range(q['grid'][c] + 1 if q['start'][c] < 0 else 0): p.mouse.click(*pt(c))
             else:
-                for c in q.get('taps', []): p.mouse.click(*pt(c))
                 p.mouse.move(*pt(q['path'][0])); p.mouse.down(); [p.mouse.move(*pt(c)) for c in q['path'][1:]]; p.mouse.up()
         p.wait_for_selector('#podium:visible', timeout=5000); p.wait_for_timeout(300)
     def swipe(p, count):

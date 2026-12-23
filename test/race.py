@@ -51,14 +51,10 @@ with sync_playwright() as pw:
         pt = lambda c: (r['x'] + (c % n + .5) * r['width'] / n, r['y'] + (c // n + .5) * r['height'] / n)
         shot = lambda tag: i == 0 and p.screenshot(path=f"{out}/race-{q['kind']}-{tag}.png")
         if q['kind'] == 'unzip':
-            assert p.locator('.unzip:not([hidden]) .z-dot.next').count() == 0  # nothing gives the first letter away
-            if i == 0:  # the wrong order is refused
-                for c in q['taps'][::-1]: p.mouse.click(*pt(c))
-                p.wait_for_timeout(80); shot('wrong'); assert p.locator('.u-strip.wrong').count() == 1; p.click('#clear')
-            for j, c in enumerate(q['taps']):
-                p.mouse.click(*pt(c))
-                if j == 3: assert p.locator('.u-strip.wrong').count() == 0; shot('letters')
-            p.wait_for_selector('.u-strip.spelled')
+            assert p.locator('.unzip:not([hidden]) :is(.z-dot.next, .z-dot.on)').count() == 0  # nothing gives the first letter away
+            word = p.locator('.u-word'); dots = q['taps']; far = next(c for c in dots[1:] if abs(c - dots[0]) not in (1, n))
+            p.mouse.click(*pt(dots[0])); p.mouse.click(*pt(far)); assert word.inner_text() == q['id'][dots.index(far)].upper() + '·' * (len(dots) - 1), word.inner_text()  # can change your mind about the start
+            p.locator('.u-wheel').click(); p.click('#clear'); assert word.inner_text() == '·' * len(dots); shot('start')
         if q['kind'] in ('zip', 'unzip'):
             p.mouse.move(*pt(q['path'][0])); p.mouse.down()
             for j, c in enumerate(q['path'][1:]):

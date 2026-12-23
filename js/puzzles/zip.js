@@ -78,8 +78,10 @@ export class ZipLine {
   get end() { return this.path.at(-1) }
   get due() { return this.path.reduce((k, c) => k + (this.order.has(c) ? 1 : 0), 0) }
   get solved() { return this.path.length === this.p.n ** 2 }
+  get next() { return this.due }
+  free(cell) { return beside(this.end, cell, this.p.n) && !this.walls.has(wall(this.end, cell)) && !this.path.includes(cell) }
   can(cell) {
-    if (!beside(this.end, cell, this.p.n) || this.walls.has(wall(this.end, cell)) || this.path.includes(cell)) return false
+    if (!this.free(cell)) return false
     const k = this.order.get(cell)
     if (k === undefined) return true
     return k === this.due && (k < this.p.nums.length - 1 || this.path.length === this.p.n ** 2 - 1)
@@ -92,7 +94,7 @@ export class ZipLine {
   }
   /** Follow the finger to a square: step, retrace, run along a line, or round one corner. */
   go(cell, lean = 0) {
-    if (cell === this.end) return false
+    if (cell === this.end || !this.path.length) return false
     const back = this.path.indexOf(cell)
     if (back >= 0) return back >= this.path.length - 4 && this.cut(cell)
     const n = this.p.n, [r, c] = [Math.floor(this.end / n), this.end % n], [y, x] = [Math.floor(cell / n), cell % n]

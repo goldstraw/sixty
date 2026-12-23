@@ -19,7 +19,7 @@ export function runRace(race, on) {
   const stages = puzzles.map(p => el('div', {className: `stage ${p.kind}`, hidden: true})), views = []
   let at = 0, since = startsAt, told = 0, beat = null, stopped = false
   $('stages').replaceChildren(...stages)
-  puzzles.forEach((p, i) => { views[i] = VIEWS[p.kind](p, stages[i], () => solved(i), {tell: text => { if (at === i) $('puzzle-about').textContent = text }}) })
+  puzzles.forEach((p, i) => { views[i] = VIEWS[p.kind](p, stages[i], () => solved(i)) })
   const tabs = puzzles.map((p, i) => el('button', {className: 'tab', innerHTML: ICONS[p.kind], ariaLabel: `Puzzle ${i + 1}, ${KINDS[p.kind].name}`, onclick: () => { if (live() && !state.done[i]) go(i) }}))
   $('tabs').replaceChildren(...tabs)
   $('tabs').classList.toggle('many', tabs.length > 10)
@@ -37,7 +37,7 @@ export function runRace(race, on) {
     tabs.forEach((t, k) => { t.classList.toggle('now', k === i); t.classList.toggle('done', state.done[k]) })
     const p = puzzles[i]
     $('puzzle-name').textContent = KINDS[p.kind].name
-    $('puzzle-about').textContent = views[i].about ?? KINDS[p.kind].about
+    $('puzzle-about').textContent = KINDS[p.kind].about
     $('strip').replaceChildren(...(views[i].strip ? [views[i].strip] : []))
   }
   function solved(i) {

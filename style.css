@@ -159,12 +159,14 @@ button { cursor: pointer; border: 0; background: none }
 .t-sun circle { fill: #f59a00 } .t-sun path { stroke: #f59a00; stroke-width: 7; stroke-linecap: round } .t-moon { fill: #3c4fa8 }
 .t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 4.5; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
 .tango.won .t-cell rect { fill: #c9f2df }
-/* unzip */
-#strip:empty { display: none } #race:has(#strip > *) .race-title p { min-height: 0 }
-.u-strip { display: flex; justify-content: center; gap: 4px; margin-top: 6px } .u-slot { width: min(36px, 9.4vw); height: 38px; padding: 0; border-radius: 9px; border: 2px dashed #2f6f96; background: #ffffff70; font-size: 22px; font-weight: 800; line-height: 1; text-transform: uppercase; transition: background-color .15s, color .15s }
-.u-slot.full { background: var(--ink); color: #fff; border: 0 } .u-strip.wrong { animation: shake .35s } .u-strip.wrong .u-slot.full { animation: wrong .9s } @keyframes wrong { 0%, 60% { background: var(--hot) } }
-.spelled .u-slot.full { background: var(--tile); color: var(--ink) } .spelled .u-slot.next { box-shadow: 0 0 0 3px #ff5a36 } .spelled .u-slot.done { background: #ff5a36; color: #231b3a }
-.unzip svg { width: 100%; height: 100%; overflow: visible } .unzip.locked .z-line, .unzip.locked .z-head { display: none } .unzip .z-dot text { font-size: 40px } .unzip .z-dot circle { r: 34px } .unzip .z-dot.used circle { fill: #8fa3b5 }
+/* unzip: its title sits beside the letters, and the board gives up some room for them */
+#strip:empty { display: none } #race:has(#strip > *) :is(#puzzle-name, #puzzle-about) { display: none } #race:has(#strip > *) #table { width: min(92vw, 50dvh, 460px) }
+.u-strip { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left } .u-strip > div { width: 190px } .race-title .u-strip p { min-height: 0; text-wrap: wrap }
+.u-wheel { width: min(19dvh, 150px); aspect-ratio: 1; padding: 0; flex: none; touch-action: none } .u-wheel svg { width: 100%; height: 100%; overflow: visible } .u-wheel polygon { fill: #ffffff59; stroke: #2f6f96; stroke-width: 3; stroke-linejoin: round }
+.u-web { opacity: 1; fill: none; stroke: #ff5a36; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round } .u-node { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1) }
+.u-node circle { fill: var(--ink); transition: fill .15s } .u-node text { fill: #fff; font-size: 26px; font-weight: 800; text-anchor: middle } .u-node.on circle { fill: #7a1d08 } .u-node.end circle { stroke: #ff5a36; stroke-width: 6 }
+.u-word { display: block; font-size: 22px; font-weight: 800; letter-spacing: .06em; line-height: 1.3; white-space: nowrap } .u-strip.wrong { animation: shake .35s } .wrong .u-word { color: #a8122a }
+.unzip svg { width: 100%; height: 100%; overflow: visible } .unzip.empty :is(.z-line, .z-head) { display: none } .unzip .z-dot text { font-size: 40px } .unzip .z-dot circle { r: 34px }
 .unzip.won .z-line { stroke: var(--good) } .unzip.won .z-cell { fill: #c9f2df }
 /* trainer */
 .t-cell, .t-sign { transition: opacity .15s } .t-cell.dim, .t-sign.dim { opacity: .3 } .t-cell.why rect { fill: #ffe58a } .t-cell.ask rect { fill: #fff; stroke: var(--ink); stroke-width: 6 } .right .t-cell.ask rect { fill: #c9f2df; stroke: var(--good) } .right .t-cell:not(.dim):not(.why):not(.ask) rect { fill: #e4f8ee }
