@@ -159,6 +159,8 @@ button { cursor: pointer; border: 0; background: none }
 .t-sun circle { fill: #f59a00 } .t-sun path { stroke: #f59a00; stroke-width: 7; stroke-linecap: round } .t-moon { fill: #3c4fa8 }
 .t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 4.5; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
 .tango.won .t-cell rect { fill: #c9f2df }
+/* nothing of the first puzzle shows until the countdown ends */
+#race:has(#ready:not([hidden])) :is(#strip, #stages) { visibility: hidden }
 /* unzip: its title sits beside the letters, and the board gives up some room for them */
 #strip:empty { display: none } #race:has(#strip > *) :is(#puzzle-name, #puzzle-about) { display: none } #race:has(#strip > *) #table { width: min(92vw, 50dvh, 460px) }
 .u-strip { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left } .u-strip > div { width: 190px } .race-title .u-strip p { min-height: 0; text-wrap: wrap }

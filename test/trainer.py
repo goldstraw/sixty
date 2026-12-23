@@ -1,5 +1,5 @@
 """One phone uses the Tango trainer, or plays a solo race badly and reads the report.
-python test/trainer.py URL SHOT_DIR drills|coach|report"""
+python test/trainer.py URL SHOT_DIR drills|coach|report|countdown"""
 import sys, time
 from playwright.sync_api import sync_playwright
 url, out, what = sys.argv[1:4]
@@ -78,4 +78,10 @@ with sync_playwright() as pw:
         if p.locator('.coach-nav').count(): p.click('.coach-nav button:text-is("Next")'); print(p.inner_text('.coach > b'), '|', p.inner_text('.coach-why')); shot('report2', True)
         p.click('.coach .big'); p.wait_for_selector('#trainer:visible'); p.click('#train-back'); p.wait_for_selector('#podium:visible')
         p.click('#rerace'); p.wait_for_selector('#race:visible', timeout=9000)
+    if what == 'countdown':  # Unzip first: its letters must stay hidden until the race starts
+        p.click('#solo'); p.click('#games button:text-is("Puzzle race")')
+        for k in ('Zip', 'Patches', 'Tango'): p.click(f'[aria-label="Fewer {k}"]')
+        p.click('#start'); p.wait_for_selector('#ready:visible'); p.wait_for_timeout(1500); shot('countdown')
+        assert p.locator('.u-node').count() > 5 and p.locator('.u-node:visible, .z-dot:visible').count() == 0
+        p.wait_for_selector('#ready', state='hidden', timeout=9000); p.wait_for_timeout(300); shot('started'); assert p.locator('.u-node:visible').count() > 5 and p.locator('.z-dot:visible').count() > 5
     assert not errs, errs; print(f'{what} PASS {time.time()-t0:.0f}s')
