@@ -17,8 +17,8 @@ with sync_playwright() as pw:
     shot = lambda p, tag: p.screenshot(path=f'{out}/ch-{what}-{tag}.png', full_page=True)
     def race(p, wait=0):
         p.wait_for_selector('#ready:visible', timeout=9000); p.wait_for_selector('#ready', state='hidden', timeout=9000)
-        for k in range(4):
-            p.wait_for_selector('.stage:not([hidden]):not(.won)'); p.wait_for_timeout(350); p.wait_for_timeout(wait); q = p.evaluate(READ); n = q['n']; r = p.locator('#stages').bounding_box()
+        for k in range(5):
+            p.wait_for_selector('.stage:not([hidden]):not(.won)'); p.wait_for_timeout(350); p.wait_for_timeout(wait); q = p.evaluate(READ); n = q.get('n', 1); r = p.locator('#stages').bounding_box()
             pt = lambda c: (r['x'] + (c % n + .5) * r['width'] / n, r['y'] + (c // n + .5) * r['height'] / n)
             if k == 1: shot(p, f'mid{wait}')
             if q['kind'] == 'patches':
@@ -26,6 +26,10 @@ with sync_playwright() as pw:
             elif q['kind'] == 'tango':
                 for c in range(n * n):
                     for _ in range(q['grid'][c] + 1 if q['start'][c] < 0 else 0): p.mouse.click(*pt(c))
+            elif q['kind'] == 'sumbreak':
+                w, h = q['w'], q['h']; long = max(w, h); s = r['width'] / long
+                pt = lambda c: (r['x'] + (long - w) / 2 * s + (c % w + .5) * s, r['y'] + (long - h) / 2 * s + (c // w + .5) * s)
+                for c, d in q['steps']: p.mouse.move(*pt(c)); p.mouse.down(); p.mouse.move(*pt(d), steps=4); p.mouse.up()
             else:
                 p.mouse.move(*pt(q['path'][0])); p.mouse.down(); [p.mouse.move(*pt(c)) for c in q['path'][1:]]; p.mouse.up()
         p.wait_for_selector('#podium:visible', timeout=5000); p.wait_for_timeout(300)

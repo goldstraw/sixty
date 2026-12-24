@@ -6,7 +6,7 @@ import {validPuzzle, SIZES, TANGO_SIZES, fits, shapeOf} from './puzzles.js'
 import {CELLS, SIZE} from './words.js'
 import {POWERS, TWISTS, LEVELS} from './rules.js'
 
-const VERSION = 1, KINDS = ['zip', 'patches', 'tango', 'unzip'] // the order is part of the format: only add to the end
+const VERSION = 1, KINDS = ['zip', 'patches', 'tango', 'unzip', 'sumbreak'] // the order is part of the format: only add to the end
 const POWER_KINDS = ['double', 'reveal', 'freeze', 'ink', 'flip'], MAX = 5
 class Writer {
   bits = []
@@ -27,6 +27,7 @@ const list = (w, items, f) => { w.num(items.length); items.forEach(f) }
 const read = (r, max, f) => { const n = r.num(); if (n > max) throw new Error('too many'); return Array.from({length: n}, (_, i) => f(i)) }
 
 const size = (table, n) => Object.values(table).indexOf(n)
+const TILES = [0, -2, -102, -104, ...Array.from({length: 11}, (_, i) => 2 ** i)] // the usual Sumbreak squares, four bits each
 const STEPS = n => [-n, 1, n, -1] // up, right, down, left
 const putPair = (w, pair, n) => { const [a, b] = pair.split('-').map(Number); w.put(a, 6); w.put(b - a === n ? 1 : 0, 1) }
 const getPair = (r, n) => { const a = r.get(6); return `${a}-${a + (r.get(1) ? n : 1)}` }
@@ -51,6 +52,10 @@ const PACK = {
     for (const v of p.answer) w.put(+v, 1)
     for (let c = 0; c < p.n ** 2; c++) w.put(p.given.includes(c) ? 1 : 0, 1)
     list(w, p.signs, pair => putPair(w, pair, p.n))
+  },
+  sumbreak(w, p) {
+    w.put(p.w, 3); w.put(p.h, 3)
+    for (const v of p.cells) { const i = TILES.indexOf(v); w.put(i < 0 ? 15 : i, 4); if (i < 0) w.num(v) }
   }
 }
 const OPEN = {
@@ -75,6 +80,10 @@ const OPEN = {
   tango(r) {
     const n = Object.values(TANGO_SIZES)[r.get(2)], all = Array.from({length: n * n}, (_, c) => c)
     return {kind: 'tango', n, answer: all.map(() => r.get(1)).join(''), given: all.filter(() => r.get(1)), signs: read(r, 40, () => getPair(r, n))}
+  },
+  sumbreak(r) {
+    const w = r.get(3), h = r.get(3)
+    return {kind: 'sumbreak', w, h, cells: Array.from({length: w * h}, () => TILES[r.get(4)] ?? r.num())}
   }
 }
 

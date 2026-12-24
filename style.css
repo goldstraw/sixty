@@ -170,6 +170,12 @@ button { cursor: pointer; border: 0; background: none }
 .u-word { display: block; font-size: 22px; font-weight: 800; letter-spacing: .06em; line-height: 1.3; white-space: nowrap } .u-strip.wrong { animation: shake .35s } .wrong .u-word { color: #a8122a }
 .unzip svg { width: 100%; height: 100%; overflow: visible } .unzip.empty :is(.z-line, .z-head) { display: none } .unzip .z-dot text { font-size: 40px } .unzip .z-dot circle { r: 34px }
 .unzip.won .z-line { stroke: var(--good) } .unzip.won .z-cell { fill: #c9f2df }
+/* sumbreak */
+.sumbreak svg { width: 100%; height: 100%; overflow: visible } .p-cell { fill: var(--tile); transition: opacity .2s, fill .15s } .p-cell.gone { opacity: .3 }
+.p-tile text { font-weight: 800; text-anchor: middle; fill: var(--ink) } .p-tile.special :is(rect, path) { fill: var(--ink) } .p-tile.special text { fill: #fff } .p-tile.picked :is(circle, rect, path) { stroke: var(--ink); stroke-width: 4; paint-order: stroke } .p-tile.special.picked :is(rect, path) { stroke: #ff5a36 }
+.p-tile.glide { transition: transform .13s ease-out } .p-tile.pop > g { animation: pop-tile .28s cubic-bezier(.3, 1.6, .5, 1) } @keyframes pop-tile { from { transform: scale(.7) } }
+.sumbreak.won .p-cell { fill: #c9f2df; opacity: 1 } .sumbreak .p-tile { pointer-events: none } .tools #undo:not([hidden]) ~ .small, .tools #undo { min-width: 0 }
+#race:has(.sumbreak.stuck:not([hidden])) #undo { background: var(--ink); color: var(--tile) }
 /* trainer */
 .t-cell, .t-sign { transition: opacity .15s } .t-cell.dim, .t-sign.dim { opacity: .3 } .t-cell.why rect { fill: #ffe58a } .t-cell.ask rect { fill: #fff; stroke: var(--ink); stroke-width: 6 } .right .t-cell.ask rect { fill: #c9f2df; stroke: var(--good) } .right .t-cell:not(.dim):not(.why):not(.ask) rect { fill: #e4f8ee }
 .train-top { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-right: 52px } .train-top .text { padding-left: 0 }

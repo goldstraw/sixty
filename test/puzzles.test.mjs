@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, UnzipLine, UNZIP_LETTERS} from '../js/puzzles.js'
-const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8').split('\n'), unzip = read('unzip')
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, makeSumbreak, solveSumbreak, readBoard, merged, nextTo, Sumbreak, UnzipLine, UNZIP_LETTERS} from '../js/puzzles.js'
+const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8').split('\n'), unzip = read('unzip'), sumbreak = read('sumbreak').filter(Boolean)
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
 
@@ -114,8 +114,39 @@ test('hints always lead to the answer', () => {
   for (let i = 0; i < 40 && !z.solved; i++) z.hint()
   assert.deepEqual(z.path, p.answer)
 })
+test('sumbreak boards can all be won, and never on a special tile', () => {
+  assert.equal(new Set(sumbreak).size, sumbreak.length)
+  for (const line of sumbreak) {
+    const p = readBoard(line), game = new Sumbreak(p), way = solveSumbreak(p)
+    assert.ok(validPuzzle(p), line)
+    for (const [i, [from, onto]] of way.entries()) {
+      if (i === way.length - 1) assert.ok(game.cells[from] > 0 && game.cells[onto] > 0, line)
+      assert.ok(game.go(from, onto))
+    }
+    assert.ok(game.solved)
+  }
+  for (const size of Object.keys(SIZES)) for (let k = 0; k < 40; k++) assert.ok(validPuzzle(makeSumbreak(size, sumbreak)), 'turned or mirrored')
+})
+test('sumbreak: what merges, undo, and hints from anywhere', () => {
+  assert.deepEqual([[4, 4], [4, 2], [5, -2], [-102, 5], [-104, 3], [-2, -102], [0, 4]].map(([a, b]) => merged(a, b)), [8, 0, 7, 10, 12, 0, 0])
+  for (const size of Object.keys(SIZES)) for (let k = 0; k < 15; k++) {
+    const p = makeSumbreak(size, sumbreak), game = new Sumbreak(p)
+    for (;;) { // merge at random until there's nothing left to do
+      const open = game.cells.flatMap((_, c) => nextTo(c, p.w, p.h).filter(d => game.can(c, d)).map(d => [c, d]))
+      if (!open.length) break
+      game.go(...open[Math.floor(Math.random() * open.length)])
+    }
+    assert.ok(game.solved || game.stuck)
+    for (let i = 0; i < 40 && !game.solved; i++) game.hint()
+    assert.ok(game.solved)
+    while (game.undo());
+    assert.deepEqual(game.cells, p.cells)
+  }
+  const bad = {kind: 'sumbreak', w: 3, h: 3}
+  for (const cells of [[1, 2, 4, 8, 16, 32, 64, 128, 256], [1, 1], Array(9).fill('<b>'), [1, 1, -5, 0, 0, 0, 0, 0, 0]]) assert.equal(validPuzzle({...bad, cells}), false)
+})
 test('a race has exactly what was asked for, small enough to send', () => {
-  const counts = {zip: 5, patches: 5, tango: 5, unzip: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', unzip}))
+  const counts = {zip: 5, patches: 5, tango: 5, unzip: 5, sumbreak: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', unzip, sumbreak}))
   for (const k in counts) assert.equal(race.filter(p => p.kind === k).length, 5)
   assert.ok(race.every(validPuzzle))
   const bytes = JSON.stringify(race).length; console.log(`largest race: ${bytes} bytes, ${ms}`); assert.ok(bytes < 20000)

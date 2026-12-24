@@ -20,15 +20,15 @@ const icon = (name, cls = '') => el('span', {className: 'icon ' + cls, innerHTML
 const tint = (node, colour) => { node.style.setProperty('--c', `var(--p${colour})`); return node }
 
 // ---- dictionaries ---------------------------------------------------------------
-let words, common, thaw, unzip
-const DATA = 'v=7' // change when the word lists change, so phones don't mix old and new
-const text = async url => {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`${url}: ${res.status}`)
-  return new Lexicon(await res.text())
+let words, common, thaw, unzip, sumbreak
+const DATA = 'v=8' // change when the word lists or boards change, so phones don't mix old and new
+const text = async file => {
+  const res = await fetch(`data/${file}.txt?${DATA}`)
+  if (!res.ok) throw new Error(`${file}: ${res.status}`)
+  return res.text()
 }
-const loadWords = () => Promise.all(['words', 'common', 'thaw', 'unzip'].map(f => text(`data/${f}.txt?${DATA}`)))
-  .then(([w, c, t, u]) => { words = w; common = c; thaw = t; unzip = u })
+const loadWords = () => Promise.all([...['words', 'common', 'thaw', 'unzip'].map(async f => new Lexicon(await text(f))), text('sumbreak')])
+  .then(([w, c, t, u, p]) => { sumbreak = p.split('\n').filter(Boolean); words = w; common = c; thaw = t; unzip = u })
 let ready = loadWords()
 ready.catch(() => {})
 async function dictionary() {
@@ -49,7 +49,7 @@ const me = {id: myId, name: localStorage.getItem('sixty-name') || '', colour: 0,
 const others = new Map() // id -> same shape, plus away
 let net = null, code = '', round = null, screen = 'home'
 // The lobby's settings are shared. The latest change wins; ties go to the higher id.
-const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, tango: 1, unzip: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
+const freshLobby = () => ({game: 'words', counts: {zip: 1, patches: 1, tango: 1, unzip: 1, sumbreak: 1}, size: 'medium', mode: 'versus', teams: {}, stamp: 0, by: ''})
 let lobby = freshLobby(), alone = false // alone: practising without a room
 const everyone = () => [me, ...others.values()]
 const find = id => (id === myId ? me : others.get(id))
@@ -798,7 +798,7 @@ async function startRace() {
   button.disabled = true
   button.textContent = 'Making puzzles…'
   await new Promise(go => setTimeout(go, 40)) // let that show before the work begins
-  const puzzles = makeRace({counts: lobby.counts, size: lobby.size, unzip: unzip.list})
+  const puzzles = makeRace({counts: lobby.counts, size: lobby.size, unzip: unzip.list, sumbreak})
   button.disabled = false
   button.textContent = label
   if (screen !== 'lobby' && screen !== 'podium') return // someone else started, or we left

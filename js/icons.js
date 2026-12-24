@@ -8,6 +8,7 @@ export const ICONS = {
   patches: svg('<rect x="3" y="3" width="11" height="8" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="18" rx="2"/><rect x="3" y="14" width="11" height="7" rx="2"/>'),
   tango: svg('<circle cx="7.500" cy="7.500" r="4.500" fill="currentColor"/><path d="M16 12a5 5 0 105 6.500A4.500 4.500 0 0116 12z" fill="currentColor"/><path d="M4 20L20 4" stroke-width="1.600"/>'),
   unzip: svg('<path d="M3 10L6.500 2.500h1L11 10M4.300 7.500h5.400"/><path d="M15 6h5v7H5v7h11"/><circle cx="18.500" cy="20" r="2.200" fill="currentColor"/>'),
+  sumbreak: svg('<circle cx="6.500" cy="6.500" r="3.500" fill="currentColor"/><circle cx="17.500" cy="6.500" r="3.500" fill="currentColor"/><path d="M10 6.500h4M7.500 11l2 2.500M16.500 11l-2 2.500"/><circle cx="12" cy="17.500" r="4" fill="currentColor"/>'),
   double: '<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.500" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor">×2</text></svg>',
   reveal: svg('<path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
   freeze: svg('<path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/>'),
