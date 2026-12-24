@@ -5,11 +5,12 @@ import {zipView} from './views/zip.js'
 import {patchesView} from './views/patches.js'
 import {tangoView} from './views/tango.js'
 import {unzipView} from './views/unzip.js'
+import {sumbreakView} from './views/sumbreak.js'
 import {$, el, clock} from './dom.js'
 import {ICONS} from './icons.js'
 import {sfx} from './sound.js'
 
-const VIEWS = {zip: zipView, patches: patchesView, tango: tangoView, unzip: unzipView}
+const VIEWS = {zip: zipView, patches: patchesView, tango: tangoView, unzip: unzipView, sumbreak: sumbreakView}
 const COUNTDOWN = [3, 2, 1]
 
 /** race: {puzzles, startsAt, hintMs}. on: {progress(), finish()}. Returns the live state. */
@@ -38,6 +39,7 @@ export function runRace(race, on) {
     const p = puzzles[i]
     $('puzzle-name').textContent = KINDS[p.kind].name
     $('puzzle-about').textContent = KINDS[p.kind].about
+    $('undo').hidden = !views[i].undo
     $('strip').replaceChildren(...(views[i].strip ? [views[i].strip] : []))
   }
   function solved(i) {
@@ -83,6 +85,7 @@ export function runRace(race, on) {
     views[at].hint()
     paint()
   }
+  $('undo').onclick = () => { if (live() && !state.done[at]) views[at].undo?.() }
   $('clear').onclick = () => { if (live() && !state.done[at]) views[at].clear() }
   state.key = e => {
     if (!live() || !views[at].key || state.done[at] || !/^([a-z]|Backspace)$/i.test(e.key)) return

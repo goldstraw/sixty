@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         p.wait_for_function("document.querySelector('#train-count').textContent==='Solved'", timeout=4000); shot('coach-done')
     if what == 'report':
         p.click('#solo'); p.click('#games button:text-is("Puzzle race")'); shot('lobby', True); assert p.locator('#lobby-train').is_visible()
-        for k in ('Zip', 'Patches', 'Unzip'): p.click(f'[aria-label="Fewer {k}"]')
+        for k in ('Zip', 'Patches', 'Unzip', 'Sumbreak'): p.click(f'[aria-label="Fewer {k}"]')
         p.click('#start'); p.wait_for_selector('#ready:visible'); p.wait_for_selector('#ready', state='hidden', timeout=9000); STAGE = '.stage:not([hidden])'
         for i in range(40):
             q = p.evaluate(READ, STAGE)
@@ -94,7 +94,7 @@ with sync_playwright() as pw:
         p.click('text=All patterns'); assert f'best {got}' in p.inner_text('#train-body')
     if what == 'countdown':  # Unzip first: its letters must stay hidden until the race starts
         p.click('#solo'); p.click('#games button:text-is("Puzzle race")')
-        for k in ('Zip', 'Patches', 'Tango'): p.click(f'[aria-label="Fewer {k}"]')
+        for k in ('Zip', 'Patches', 'Tango', 'Sumbreak'): p.click(f'[aria-label="Fewer {k}"]')
         p.click('#start'); p.wait_for_selector('#ready:visible'); p.wait_for_timeout(1500); shot('countdown')
         assert p.locator('.u-node').count() > 5 and p.locator('.u-node:visible, .z-dot:visible').count() == 0
         p.wait_for_selector('#ready', state='hidden', timeout=9000); p.wait_for_timeout(300); shot('started'); assert p.locator('.u-node:visible').count() > 5 and p.locator('.z-dot:visible').count() > 5

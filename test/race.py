@@ -20,6 +20,9 @@ READ = """async()=>{const z=await import(new URL('js/puzzles.js',location.href))
   const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),same=m.lastChild.getAttribute('d').includes('H');
    const b=Math.floor(y/100)*n+Math.floor(x/100);return [x%100?b-n:b-1,b,same]});
   return {kind,n,id:start.join(),start,grid:z.deduceTango(n,start,signs)}}
+ if(kind==='sumbreak'){const [w,h]=s.querySelector('svg').getAttribute('viewBox').split(' ').slice(2).map(v=>v/100),cells=Array(w*h).fill(0);
+  s.querySelectorAll('.p-tile').forEach(g=>{const [x,y]=g.style.transform.match(/[\\d.]+/g).map(Number),t=g.textContent;cells[Math.floor(y/100)*w+Math.floor(x/100)]=t[0]==='+'?-t.slice(1):t[0]==='×'?-100-t.slice(1):+t});
+  return {kind,w,h,id:cells.join(),cells,steps:z.solveSumbreak({w,h,cells})}}
  const n=+s.querySelector('svg').getAttribute('viewBox').split(' ')[2]/100,at={};
  s.querySelectorAll('.z-dot').forEach(g=>{const [x,y]=g.getAttribute('transform').match(/[\\d.]+/g).map(Number);at[g.textContent.toLowerCase()]=(y-50)/100*n+(x-50)/100});
  const walls=[...s.querySelectorAll('.z-wall')].map(l=>{const v=k=>+l.getAttribute(k);const c=Math.floor(v('x1')/100),r=Math.floor(v('y1')/100);return v('x1')===v('x2')?`${r*n+c-1}-${r*n+c}`:`${(r-1)*n+c}-${r*n+c}`});
@@ -76,10 +79,19 @@ with sync_playwright() as pw:
             for j, c in enumerate(todo):
                 for _ in range(q['grid'][c] + 1): p.mouse.click(*pt(c))
                 if j == len(todo) // 2: p.wait_for_timeout(300); shot('mid')
+        elif q['kind'] == 'sumbreak':
+            w, h = q['w'], q['h']; long = max(w, h); s = r['width'] / long
+            pt = lambda c: (r['x'] + (long - w) / 2 * s + (c % w + .5) * s, r['y'] + (long - h) / 2 * s + (c // w + .5) * s)
+            read = lambda: p.evaluate(READ)['id']; shot('start'); (c, d), last = q['steps'][0], q['steps'][-1]
+            p.mouse.click(*pt(c)); p.mouse.click(*pt(d)); assert read() != q['id']; p.click('#undo'); p.wait_for_timeout(200); assert read() == q['id']  # tapping works too, and can be undone
+            for j, (c, d) in enumerate(q['steps']):
+                (x, y), (X, Y) = pt(c), pt(d); p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + (X - x) * .5, y + (Y - y) * .5, steps=4)
+                if j == len(q['steps']) // 2: shot('mid')
+                p.mouse.move(X, Y, steps=3); p.mouse.up()
         p.wait_for_selector('.stage.won:visible', timeout=3000); p.wait_for_timeout(250); shot('won')
     if not solo:  # Bo asks for a hint, so should pay for it
         ps[1].click('#hint'); ps[1].wait_for_timeout(100)
-    for k in range(5):
+    for k in range(6):
         for i, p in enumerate(ps): solve(i, p, k)
         if k == 1: a.screenshot(path=f'{out}/race-progress.png')
         for p in ps: p.wait_for_timeout(500)

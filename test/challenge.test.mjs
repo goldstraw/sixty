@@ -6,13 +6,13 @@ import {Lexicon} from '../js/words.js'
 import {planRound, TWISTS, crumble, seeded} from '../js/rules.js'
 import {pack, unpack, ranked, ghostRun} from '../js/challenge.js'
 const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8')
-const unzip = read('unzip').split('\n'), common = new Lexicon(read('common'))
+const unzip = read('unzip').split('\n'), sumbreak = read('sumbreak').trim().split('\n'), common = new Lexicon(read('common'))
 const person = (n, name = 'Ada') => ({name, level: 2, penalty: 15000, splits: Array.from({length: n}, (_, i) => 12300 + i * 4100)})
 const tidy = ({unique, clues, answer, ...p}) => p.kind === 'patches' ? {...p, clues: clues.toSorted((a, b) => a.c - b.c), answer: [...answer].sort()} : {...p, answer}
 
 test('races survive the trip, and links stay short', () => {
   for (const [size, each] of [['small', 1], ['medium', 1], ['medium', 2], ['large', 5]]) for (let k = 0; k < (each > 2 ? 1 : 15); k++) {
-    const puzzles = makeRace({counts: {zip: each, patches: each, tango: each, unzip: each}, size, unzip}), c = {kind: 'race', puzzles, players: [person(puzzles.length), person(puzzles.length, 'Zoë 🦊')]}
+    const puzzles = makeRace({counts: {zip: each, patches: each, tango: each, unzip: each, sumbreak: each}, size, unzip, sumbreak}), c = {kind: 'race', puzzles, players: [person(puzzles.length), person(puzzles.length, 'Zoë 🦊')]}
     const text = pack(c), back = unpack(text)
     assert.deepEqual(back.puzzles.map(tidy), puzzles.map(tidy))
     for (const p of back.puzzles) if (p.kind === 'patches') assert.equal(new Set(p.answer.map(a => fits(a, p))).size, p.clues.length)
@@ -31,7 +31,7 @@ test('word rounds survive the trip', () => {
   }
 })
 test('damaged or invented links are refused, never thrown', () => {
-  const text = pack({kind: 'race', puzzles: makeRace({counts: {zip: 1, patches: 1, tango: 1, unzip: 1}, size: 'medium', unzip}), players: [person(4)]})
+  const text = pack({kind: 'race', puzzles: makeRace({counts: {zip: 1, patches: 1, tango: 1, unzip: 1, sumbreak: 1}, size: 'medium', unzip, sumbreak}), players: [person(5)]})
   for (const bad of ['', '!!', 'abc', text.slice(0, -4), text.slice(0, 40), text.replace(/.(.)$/, (m, a) => (m[0] === 'A' ? 'B' : 'A') + a), text + 'AAAA']) assert.equal(unpack(bad), null)
   for (let i = 0; i < 3000; i++) unpack(Array.from({length: 60}, () => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[Math.floor(Math.random() * 64)]).join(''))
 })
