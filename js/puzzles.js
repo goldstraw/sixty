@@ -16,7 +16,7 @@ export const KINDS = {
   patches: {name: 'Patches', about: 'Drag a rectangle over each clue, matching its shape and size. A ? can be any size.'},
   tango: {name: 'Tango', about: 'Tap for a sun, twice for a moon. Equal numbers in every row and column, never three together. = same, × different.'},
   unzip: {name: 'Unzip', about: 'Fill every square with one line that spells a word.'},
-  sumbreak: {name: 'Sumbreak', about: 'Drag a number onto its equal to add them, down to one tile. Dark tiles work on any number.'}
+  sumbreak: {name: 'Sumbreak', about: 'Drag a number onto its equal to add them, down to one tile. Dark tiles work on any number. Double-tap a tile to go back to before it merged.'}
 }
 export const MAX_EACH = 5
 

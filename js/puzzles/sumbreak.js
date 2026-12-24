@@ -94,6 +94,12 @@ export class Sumbreak {
     if (last) [this.cells[last[0]], this.cells[last[1]]] = last.slice(2)
     return last
   }
+  /** Takes back everything since the last merge onto this square, and that merge too. Says which they were, newest first. */
+  rewind(c) {
+    const i = this.past.findLastIndex(m => m[1] === c), out = []
+    while (i >= 0 && this.past.length > i) out.push(this.undo())
+    return out
+  }
   /** Back to where it could still be won, then one merge on. */
   hint() {
     let way
