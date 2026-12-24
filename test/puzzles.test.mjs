@@ -145,6 +145,16 @@ test('sumbreak: what merges, undo, and hints from anywhere', () => {
   const bad = {kind: 'sumbreak', w: 3, h: 3}
   for (const cells of [[1, 2, 4, 8, 16, 32, 64, 128, 256], [1, 1], Array(9).fill('<b>'), [1, 1, -5, 0, 0, 0, 0, 0, 0]]) assert.equal(validPuzzle({...bad, cells}), false)
 })
+test('sumbreak: rewinding a tile takes back its last merge and all since', () => {
+  const game = new Sumbreak({w: 3, h: 2, cells: [1, 1, 2, 4, 4, 8]})
+  assert.ok(game.go(0, 1) && game.go(3, 4) && game.go(1, 2))
+  assert.deepEqual(game.rewind(5), [], 'never merged')
+  assert.equal(game.past.length, 3)
+  assert.deepEqual(game.rewind(4).map(m => m.slice(0, 2)), [[1, 2], [3, 4]])
+  assert.deepEqual(game.cells, [0, 2, 2, 4, 4, 8])
+  game.rewind(1)
+  assert.deepEqual(game.cells, game.p.cells)
+})
 test('a race has exactly what was asked for, small enough to send', () => {
   const counts = {zip: 5, patches: 5, tango: 5, unzip: 5, sumbreak: 5}, [[race], ms] = timed(1, () => makeRace({counts, size: 'large', unzip, sumbreak}))
   for (const k in counts) assert.equal(race.filter(p => p.kind === k).length, 5)

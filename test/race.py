@@ -84,6 +84,8 @@ with sync_playwright() as pw:
             pt = lambda c: (r['x'] + (long - w) / 2 * s + (c % w + .5) * s, r['y'] + (long - h) / 2 * s + (c // w + .5) * s)
             read = lambda: p.evaluate(READ)['id']; shot('start'); (c, d), last = q['steps'][0], q['steps'][-1]
             p.mouse.click(*pt(c)); p.mouse.click(*pt(d)); assert read() != q['id']; p.click('#undo'); p.wait_for_timeout(200); assert read() == q['id']  # tapping works too, and can be undone
+            p.mouse.click(*pt(c)); p.mouse.click(*pt(d)); after = read(); p.mouse.click(*pt(d)); p.wait_for_timeout(400); p.mouse.click(*pt(d)); assert read() == after  # slow taps only pick
+            p.mouse.dblclick(*pt(d)); p.wait_for_timeout(200); assert read() == q['id']  # a double tap splits the tile again
             for j, (c, d) in enumerate(q['steps']):
                 (x, y), (X, Y) = pt(c), pt(d); p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + (X - x) * .5, y + (Y - y) * .5, steps=4)
                 if j == len(q['steps']) // 2: shot('mid')

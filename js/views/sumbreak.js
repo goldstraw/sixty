@@ -8,6 +8,7 @@ const colour = v => {
   const t = Math.min(Math.log2(v), RAMP.length - 1), i = Math.floor(t), next = RAMP[Math.min(i + 1, RAMP.length - 1)]
   return `rgb(${RAMP[i].map((x, k) => Math.round(x + (next[k] - x) * (t - i)))})`
 }
+const DOUBLE = 350 // ms between the taps of a double tap
 const radius = v => (v < 0 ? 27 : Math.min(21 + 2.4 * Math.log2(v), 45))
 const flower = r => 'M' + Array.from({length: 72}, (_, k) => { const a = (k / 36) * Math.PI, q = r * (0.93 + 0.09 * Math.cos(8 * a)); return [q * Math.sin(a), -q * Math.cos(a)].map(x => x.toFixed(1)) }).join('L') + 'Z'
 /** The neck between two circles that are nearly touching. */
@@ -34,7 +35,7 @@ export function sumbreakView(p, stage, done) {
     put(node, mid(c))
     return node
   }
-  let tiles = [], held = null, picked = null
+  let tiles = [], held = null, picked = null, pickedAt = 0
   const render = () => {
     join.setAttribute('d', '')
     tiles = game.cells.map((v, c) => (v ? tile(v, c) : null))
@@ -45,7 +46,7 @@ export function sumbreakView(p, stage, done) {
   }
   /** Set a node off from somewhere, to glide to where it belongs. */
   const glide = (node, from, to) => { put(node, from); node.getBoundingClientRect(); node.classList.add('glide'); put(node, to) }
-  const pick = c => { if (picked !== null) tiles[picked].classList.remove('picked'); picked = c; if (c !== null) tiles[c].classList.add('picked') }
+  const pick = c => { if (picked !== null) tiles[picked].classList.remove('picked'); picked = c; pickedAt = performance.now(); if (c !== null) tiles[c].classList.add('picked') }
   function merge(from, onto, at = mid(from)) {
     const v = game.cells[from]
     if (!game.go(from, onto)) return false
@@ -60,13 +61,14 @@ export function sumbreakView(p, stage, done) {
     else sfx.reach(game.past.length)
     return true
   }
-  function back() {
-    const last = game.undo()
-    if (!last) return
+  function unmerge(undone) {
+    if (!undone.length) return false
     render()
-    glide(tiles[last[0]], mid(last[1]), mid(last[0]))
+    for (const [from, onto] of undone) glide(tiles[from], mid(onto), mid(from))
     sfx.step(1)
+    return true
   }
+  const back = () => { const last = game.undo(); if (last) unmerge([last]) }
   drag(stage, {
     down(pt) {
       const [x, y] = point(pt), c = Math.floor(y) * w + Math.floor(x)
@@ -98,6 +100,8 @@ export function sumbreakView(p, stage, done) {
       join.setAttribute('d', '')
       if (ok && onto !== null) return void merge(c, onto, at)
       if (moved) { glide(tiles[c], at, mid(c)); if (ok) sfx.bump(); return }
+      // Two quick taps on a tile split it again. A tap that merged doesn't count as the first.
+      if (ok && picked === c && performance.now() - pickedAt < DOUBLE && unmerge(game.rewind(c))) return
       if (ok && !(picked !== null && merge(picked, c))) pick(picked === c ? null : c) // or tap one tile, then the other
     }
   })
