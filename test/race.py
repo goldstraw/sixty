@@ -17,7 +17,7 @@ READ = """async()=>{const z=await import(new URL('js/puzzles.js',location.href))
   const over=rects.map(a=>{const ok=String(z.reach([a[0]+a[2]-1,a[1]+a[3]-1],[0,0],{n,clues},placed))===String(a);placed.set(z.fits(a,{n,clues}),a);return ok});
   return {kind,n,id:clues.map(q=>q.c).join(),rects,over}}
  if(kind==='tango'){const g=[...s.querySelectorAll('.t-cell')],n=Math.sqrt(g.length),start=g.map(c=>c.classList.contains('sun')?0:c.classList.contains('moon')?1:-1);
-  const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),same=m.lastChild.getAttribute('d').includes('H');
+  const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),same=m.querySelector('path').getAttribute('d').includes('H');
    const b=Math.floor(y/100)*n+Math.floor(x/100);return [x%100?b-n:b-1,b,same]});
   return {kind,n,id:start.join(),start,grid:z.deduceTango(n,start,signs)}}
  if(kind==='sumbreak'){const [w,h]=s.querySelector('svg').getAttribute('viewBox').split(' ').slice(2).map(v=>v/100),cells=Array(w*h).fill(0);

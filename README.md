@@ -10,7 +10,7 @@ Or race: everyone gets the same Zip, Patches, Tango, Unzip and Sumbreak puzzles,
 - **Boards** hide a familiar 7 or 8 letter word, then the filler letters are nudged until the board is rich enough. Tune with `RICH` in `js/board.js`.
 - **Challenge links** hold the whole round and how everyone did, packed into the address by `js/challenge.js`. Nothing is stored anywhere else.
 - **Tango trainer**: `js/coach.js` names the technique that proves each square, reads solo races for what was missed, and picks what to drill. `js/trainer.js` is the screens. Progress stays on the phone.
-- **Puzzles** are generated in `js/puzzles.js` and played in `js/race.js`. Nearly all have exactly one solution, and any valid solution is accepted. The inspiration for Zip, Patches, Tango and Sumbreak is LinkedIn's games of the same names.
+- **Puzzles** are generated in `js/puzzles.js` and played in `js/race.js`. Nearly all have exactly one solution, and any valid solution is accepted.
 - **Sumbreak boards** are the exception: they come from `data/sumbreak.txt`, made ahead of time because good ones are slow to find, and are turned or mirrored at random. Small is 3×3, medium 3×4 or 4×4, large 4×5.
 - **Levels** are self-chosen handicaps, from Rookie to Genius (`LEVELS` in `js/rules.js`). `test/rules.test.mjs` prints how a rough player model fares with them.
 - **Live scores** send only points and word counts, except in Together. Words are sent when the minute ends, and each phone checks they are real. Bonuses are taken on trust.

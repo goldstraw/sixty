@@ -3,11 +3,11 @@ import {draw} from '../dom.js'
 
 export function tangoBoard(n, signs) {
   const cells = Array.from({length: n * n}, (_, c) => draw('g', {class: 't-cell', transform: `translate(${(c % n) * 100 + 50} ${Math.floor(c / n) * 100 + 50})`},
-    draw('rect', {x: -47, y: -47, width: 94, height: 94, rx: 16}),
-    draw('g', {class: 't-sun'}, draw('circle', {r: 19}), draw('path', {d: 'M0-28v-6M0 28v6M-28 0h-6M28 0h6M-20-20l-4-4M20 20l4 4M-20 20l-4 4M20-20l4-4'})),
-    draw('path', {class: 't-moon', d: 'M10-29A30 30 0 1 0 29 13A25 25 0 0 1 10-29z'})))
+    draw('rect', {x: -48, y: -48, width: 96, height: 96, rx: 16}),
+    draw('circle', {class: 't-sun', r: 23}),
+    draw('path', {class: 't-moon', d: 'M6.4-19.4A20.1 20.1 0 1 0 19.1 8.7A16.8 16.8 0 0 1 6.4-19.4z'})))
   const marks = signs.map(([a, b, same]) => draw('g', {class: 't-sign', transform: `translate(${b - a === 1 ? (b % n) * 100 : (a % n) * 100 + 50} ${b - a === 1 ? Math.floor(a / n) * 100 + 50 : Math.floor(b / n) * 100})`},
-    draw('circle', {r: 17}), draw('path', {d: same ? 'M-7-4.5H7M-7 4.5H7' : 'M-6-6L6 6M6-6L-6 6'})))
+    draw('g', {transform: `scale(${Math.max(1, n / 6)})`}, draw('circle', {r: 11}), draw('path', {d: same ? 'M-5.1-3H5.1M-5.1 3H5.1' : 'M-5-5L5 5M5-5L-5 5'})))) // never smaller on a bigger board
   return {
     svg: draw('svg', {viewBox: `0 0 ${n * 100} ${n * 100}`}, ...cells, ...marks), cells,
     paint(grid, fixed) { cells.forEach((g, c) => { g.classList.toggle('sun', grid[c] === 0); g.classList.toggle('moon', grid[c] === 1); g.classList.toggle('fixed', fixed(c)) }) },

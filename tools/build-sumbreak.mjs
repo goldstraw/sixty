@@ -2,7 +2,7 @@
 // all, so they're made here rather than on a phone. Prints one board to a line:
 //   node tools/build-sumbreak.mjs 3x3|3x4|4x4|4x5 COUNT [SEED]
 //
-// Boards follow LinkedIn's first 37 Sumbreaks: one solution, or two at most, if you ignore the
+// Every board has one solution, or two at most, if you ignore the
 // order and direction of merges; never a special tile as the last merge, as its value wouldn't
 // matter; only x2, x4 and +2, and never adders with multipliers.
 import {solveSumbreak, readBoard} from '../js/puzzles/sumbreak.js'
