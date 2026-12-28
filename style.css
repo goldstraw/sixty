@@ -156,8 +156,8 @@ button { cursor: pointer; border: 0; background: none }
 /* tango */
 .tango svg { width: 100%; height: 100%; overflow: visible } .t-cell rect { fill: var(--tile); transition: fill .15s } .t-cell.fixed rect { fill: #dfe6ee }
 .t-sun, .t-moon { transform: scale(0); transition: transform .22s cubic-bezier(.3, 1.9, .5, 1) } .sun .t-sun, .moon .t-moon { transform: scale(1) }
-.t-sun { fill: #f59a00 } .t-moon { fill: #3c4fa8 }
-.t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 2.8; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
+.t-sun { fill: #ffaf24 } .t-moon { fill: #4b86e0 }
+.t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--tile) } .t-sign path { stroke: #8a6f45; stroke-width: 2.4; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
 .tango.won .t-cell rect { fill: #c9f2df }
 /* nothing of the first puzzle shows until the countdown ends */
 #race:has(#ready:not([hidden])) :is(#strip, #stages) { visibility: hidden }
