@@ -156,8 +156,8 @@ button { cursor: pointer; border: 0; background: none }
 /* tango */
 .tango svg { width: 100%; height: 100%; overflow: visible } .t-cell rect { fill: var(--tile); transition: fill .15s } .t-cell.fixed rect { fill: #dfe6ee }
 .t-sun, .t-moon { transform: scale(0); transition: transform .22s cubic-bezier(.3, 1.9, .5, 1) } .sun .t-sun, .moon .t-moon { transform: scale(1) }
-.t-sun circle { fill: #f59a00 } .t-sun path { stroke: #f59a00; stroke-width: 7; stroke-linecap: round } .t-moon { fill: #3c4fa8 }
-.t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 4.5; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
+.t-sun { fill: #f59a00 } .t-moon { fill: #3c4fa8 }
+.t-cell.bad rect { fill: #ffd0d3; stroke: var(--hot); stroke-width: 5 } .t-sign circle { fill: var(--ink) } .t-sign path { stroke: #fff; stroke-width: 2.8; stroke-linecap: round; fill: none } .t-sign { pointer-events: none }
 .tango.won .t-cell rect { fill: #c9f2df }
 /* nothing of the first puzzle shows until the countdown ends */
 #race:has(#ready:not([hidden])) :is(#strip, #stages) { visibility: hidden }
@@ -181,7 +181,7 @@ button { cursor: pointer; border: 0; background: none }
 .train-top { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-right: 52px } .train-top .text { padding-left: 0 }
 #train-body { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px } #trainer { gap: 6px } #train-body h2 { font-size: 26px; font-weight: 800; line-height: 1.1; text-align: center; text-wrap: balance }
 .train-lede, .train-ask, .train-say { text-align: center; line-height: 1.35; text-wrap: balance } .train-ask { font-size: 15px } .train-say { min-height: 5.4em; max-width: 400px } .train-go { width: 100%; min-height: 62px; display: grid; justify-items: center }
-.train-board { width: min(92vw, 46dvh, 440px); aspect-ratio: 1; touch-action: none; flex: none }
+.train-board { width: min(92vw, 100dvh - 310px, 480px); aspect-ratio: 1; touch-action: none; flex: none }
 .skills { width: 100%; display: grid; gap: 6px } .skills > * { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 11px 14px; border-radius: 14px; background: var(--tile); text-align: left; font-variant-numeric: tabular-nums }
 .coach .skills { font-size: 15px } .coach .skills > div { padding: 8px 12px }
 .meter { grid-column: 1 / -1; height: 8px; border-radius: 9px; background: #231b3a22; overflow: hidden } .meter i { display: block; height: 100%; border-radius: 9px; background: #3c4fa8; transition: width .4s } .meter.full i { background: var(--good) }

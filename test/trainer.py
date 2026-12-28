@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 url, out, what = sys.argv[1:4]
 READ = """async sel=>{const c=await import(new URL('js/coach.js',location.href));const s=document.querySelector(sel),g=[...s.querySelectorAll('.t-cell')],n=Math.sqrt(g.length);
  const has=k=>e=>e.classList.contains(k),grid=g.map(e=>has('sun')(e)?0:has('moon')(e)?1:-1);
- const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),b=Math.floor(y/100)*n+Math.floor(x/100);return [x%100?b-n:b-1,b,m.lastChild.getAttribute('d').includes('H')]});
+ const signs=[...s.querySelectorAll('.t-sign')].map(m=>{const [x,y]=m.getAttribute('transform').match(/\\d+/g).map(Number),b=Math.floor(y/100)*n+Math.floor(x/100);return [x%100?b-n:b-1,b,m.querySelector('path').getAttribute('d').includes('H')]});
  const f=c.proofs(n,grid,signs),lit=g.some(has('dim'))?g.flatMap((e,i)=>has('dim')(e)?[]:[i]):null;
  const all=[...f.values()].filter(q=>!lit||lit.includes(q.c)).sort((a,b)=>c.ORDER.indexOf(a.skill)-c.ORDER.indexOf(b.skill));
  return {n,steps:all.map(q=>({c:q.c,v:q.v,skill:q.skill})),none:grid.flatMap((v,i)=>v<0&&!f.has(i)&&(!lit||lit.includes(i))?[i]:[]),blank:grid.filter(v=>v<0).length}}"""
