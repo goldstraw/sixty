@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, makeSumbreak, solveSumbreak, readBoard, merged, nextTo, Sumbreak, UnzipLine, UNZIP_LETTERS} from '../js/puzzles.js'
+import {makeZip, solveZip, ZipLine, makePatches, solvePatches, fits, overlap, reach, makeRace, validPuzzle, SIZES, makeTango, makeThemedTango, tangoNeeds, farSteps, tangoSigns, tangoStart, tangoFaults, deduceTango, makeUnzip, makeSumbreak, solveSumbreak, readBoard, merged, nextTo, Sumbreak, UnzipLine, UNZIP_LETTERS} from '../js/puzzles.js'
 const read = f => readFileSync(new URL(`../data/${f}.txt`, import.meta.url), 'utf8').split('\n'), unzip = read('unzip'), sumbreak = read('sumbreak').filter(Boolean)
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 const timed = (n, f) => { const out = [], ms = []; for (let i = 0; i < n; i++) { const t = performance.now(); out.push(f()); ms.push(performance.now() - t) } return [out, `median ${median(ms).toFixed(0)}ms, slowest ${Math.max(...ms).toFixed(0)}ms`] }
@@ -75,6 +75,30 @@ for (const size of Object.keys(SIZES)) test(`${size} tangos follow the rules and
     grid[0] = 1 - grid[0]; assert.ok(tangoFaults(p.n, grid, signs).has(0))
   }
   console.log(`tango ${size}: ${median(list.map(p => p.given.length))} given, most ${Math.max(...list.map(p => p.given.length))}, ${ms}`)
+})
+for (const size of Object.keys(SIZES)) test(`${size} race tangos are themed, fair and have one answer`, () => {
+  const [list, ms] = timed(size === 'large' ? 25 : 60, () => makeThemedTango(size)), needs = {}
+  for (const p of list) {
+    const signs = tangoSigns(p), need = tangoNeeds(p.n, tangoStart(p), signs), m = p.n - 1
+    assert.ok(validPuzzle(p)); assert.equal(countTango(p), 1); assert.ok(need)
+    needs[need] = (needs[need] ?? 0) + 1
+    assert.ok(signs.every(([a, b]) => !p.given.includes(a) && !p.given.includes(b)), 'a sign touches a given square')
+    const same = turn => {
+      const go = c => { const [r, x] = turn(Math.floor(c / p.n), c % p.n); return r * p.n + x }
+      return p.given.every(c => p.given.includes(go(c))) && signs.every(([a, b]) => p.signs.includes([go(a), go(b)].sort((x, y) => x - y).join('-')))
+    }
+    assert.ok([(r, c) => [m - r, m - c], (r, c) => [r, m - c], (r, c) => [m - r, c], (r, c) => [c, r], (r, c) => [m - c, m - r]].some(same), 'no symmetry')
+  }
+  console.log(`themed tango ${size}: ${ms}, hardest step ${JSON.stringify(needs)}`)
+})
+test('themed tango: two far-off steps are allowed, others are not', () => {
+  const board = marks => { const g = Array(36).fill(-1); for (const [c, v] of marks) g[c] = v; return g }
+  assert.deepEqual([...farSteps(6, board([[5, 0]]), [[0, 1, true]])], [[0, 1], [1, 1]])                       // ?=_ _ _ _ S
+  assert.deepEqual([...farSteps(6, board([[0, 0]]), [[2, 3, true], [4, 5, false]])].sort((a, b) => a[0] - b[0]), [[1, 0], [2, 1], [3, 1]]) // S ? _=_ _x_
+  assert.equal(farSteps(6, board([[0, 0]]), [[3, 4, true]]).size, 0)                                            // S ? _ _=_ _ is true, but too deep
+  // A LinkedIn board that needs one of them: Tango 815, 31 December 2026
+  const real = {n: 6, given: [1, 2, 15, 16, 19, 20, 33, 34], signs: ['0-6', '12-18', '17-23', '29-35'], answer: '010011100101011010011001100110101100'}
+  assert.equal(tangoNeeds(6, tangoStart(real), tangoSigns(real)), 'far')
 })
 for (const size of Object.keys(SIZES)) test(`${size} unzips have one word and one line`, () => {
   const [list, ms] = timed(40, () => makeUnzip(size, unzip))
