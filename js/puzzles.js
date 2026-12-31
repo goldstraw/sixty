@@ -2,11 +2,13 @@
 import {makeZip, validZip} from './puzzles/zip.js'
 import {makePatches, validPatches} from './puzzles/patches.js'
 import {makeUnzip, validUnzip} from './puzzles/unzip.js'
-import {makeTango, validTango} from './puzzles/tango.js'
+import {validTango} from './puzzles/tango.js'
+import {makeThemedTango} from './puzzles/tango-make.js'
 import {makeSumbreak, validSumbreak} from './puzzles/sumbreak.js'
 export * from './puzzles/zip.js'
 export * from './puzzles/patches.js'
 export * from './puzzles/tango.js'
+export * from './puzzles/tango-make.js'
 export * from './puzzles/unzip.js'
 export * from './puzzles/sumbreak.js'
 export {SIZES} from './puzzles/grid.js'
@@ -20,7 +22,7 @@ export const KINDS = {
 }
 export const MAX_EACH = 5
 
-const MAKE = {zip: makeZip, patches: makePatches, tango: makeTango}
+const MAKE = {zip: makeZip, patches: makePatches, tango: makeThemedTango}
 export function makeRace({counts, size, unzip, sumbreak}, rng = Math.random) {
   const left = {...counts}, out = []
   let words = unzip, boards = sumbreak

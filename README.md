@@ -9,6 +9,7 @@ Or race: everyone gets the same Zip, Patches, Tango, Unzip and Sumbreak puzzles,
 - **Peer-to-peer.** Players meet through public Nostr relays, then switch to a direct WebRTC link ([Trystero](https://github.com/dmotz/trystero)) if the network allows one. If it doesn't, the game carries on over the relays (`js/relay.js`), encrypted with a key made from the room code. That keeps out casual snooping; it isn't strong secrecy.
 - **Boards** hide a familiar 7 or 8 letter word, then the filler letters are nudged until the board is rich enough. Tune with `RICH` in `js/board.js`.
 - **Challenge links** hold the whole round and how everyone did, packed into the address by `js/challenge.js`. Nothing is stored anywhere else.
+- **Tangos** for races come from `js/puzzles/tango-make.js`: the given squares and signs make a symmetrical pattern, no sign touches a given square, and every step is one people can fairly see. The trainer still uses the plain maker in `tango.js`, which reaches every technique.
 - **Tango trainer**: `js/coach.js` names the technique that proves each square, reads solo races for what was missed, and picks what to drill. `js/trainer.js` is the screens. Progress stays on the phone.
 - **Puzzles** are generated in `js/puzzles.js` and played in `js/race.js`. Nearly all have exactly one solution, and any valid solution is accepted.
 - **Sumbreak boards** are the exception: they come from `data/sumbreak.txt`, made ahead of time because good ones are slow to find, and are turned or mirrored at random. Small is 3×3, medium 3×4 or 4×4, large 4×5.
